@@ -27,6 +27,7 @@ export const Login = ({ totpRequired, onLogin }: { totpRequired: boolean; onLogi
     <main className="flex min-h-dvh items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-3xl border border-line bg-panel/80 p-8">
         <div className="pb-2 text-center">
+          <img src="/icons/icon-192.png" alt="" className="mx-auto mb-2 h-28 w-28 mix-blend-screen" />
           <h1 className="font-display text-5xl font-semibold tracking-wide">BooMail</h1>
           <p className="mt-1 font-display text-lg text-muted">Your private night sky</p>
         </div>
