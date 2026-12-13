@@ -1,0 +1,63 @@
+import type { Color, Compose, Counts, Label, Message, Page, Session, View } from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let csrfToken = "";
+let onExpired = () => {};
+
+export const setExpiredHandler = (handler: () => void) => {
+  onExpired = handler;
+};
+
+const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+  const response = await fetch(`/api${path}`, {
+    method,
+    credentials: "same-origin",
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = response.status === 204 ? undefined : await response.json().catch(() => undefined);
+  if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/auth/")) onExpired();
+    throw new ApiError(response.status, (data as { error?: string } | undefined)?.error ?? "Something went wrong");
+  }
+  return data as T;
+};
+
+const remember = (session: Session): Session => {
+  csrfToken = session.csrfToken ?? "";
+  return session;
+};
+
+export const api = {
+  session: () => call<Session>("GET", "/auth/session").then(remember),
+  login: (email: string, password: string, code?: string) =>
+    call<Session>("POST", "/auth/login", { email, password, ...(code ? { code } : {}) }).then(remember),
+  logout: () => call<void>("POST", "/auth/logout").finally(() => remember({ authenticated: false, totpRequired: false })),
+  messages: (query: { view: View; label?: string; search?: string; page: number }) => {
+    const params = new URLSearchParams({ folder: query.view, page: String(query.page) });
+    if (query.label) params.set("label", query.label);
+    if (query.search) params.set("q", query.search);
+    return call<Page>("GET", `/messages?${params}`);
+  },
+  counts: () => call<Counts>("GET", "/messages/counts"),
+  create: (compose: Compose) => call<Message>("POST", "/messages", compose),
+  updateDraft: (id: string, compose: Compose) => call<Message>("PUT", `/messages/${id}`, compose),
+  patch: (id: string, changes: Partial<Pick<Message, "isRead" | "isStarred" | "folder" | "labelIds">>) =>
+    call<Message>("PATCH", `/messages/${id}`, changes),
+  remove: (id: string) => call<void>("DELETE", `/messages/${id}`),
+  labels: () => call<Label[]>("GET", "/labels"),
+  createLabel: (name: string, color: Color) => call<Label>("POST", "/labels", { name, color }),
+  deleteLabel: (id: string) => call<void>("DELETE", `/labels/${id}`),
+  sync: () => call<{ configured: boolean; imported: number }>("POST", "/sync"),
+};

@@ -1,0 +1,51 @@
+export type Folder = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
+export type View = Folder | "starred" | "all";
+export type Color = "midnight" | "army" | "burgundy" | "plum" | "teal" | "rust" | "ochre" | "slate";
+
+export interface Session {
+  authenticated: boolean;
+  totpRequired: boolean;
+  email?: string;
+  csrfToken?: string;
+}
+
+export interface Message {
+  id: string;
+  folder: Folder;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  isRead: boolean;
+  isStarred: boolean;
+  labelIds: string[];
+  date: string;
+}
+
+export interface Label {
+  id: string;
+  name: string;
+  color: Color;
+}
+
+export interface Counts {
+  inbox: number;
+  drafts: number;
+  spam: number;
+}
+
+export interface Page {
+  items: Message[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface Compose {
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  draft: boolean;
+}
