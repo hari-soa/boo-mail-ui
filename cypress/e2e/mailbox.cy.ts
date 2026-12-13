@@ -46,6 +46,19 @@ describe("BooMail", () => {
     cy.contains("Message sent");
   });
 
+  it("can be installed from the browser", () => {
+    cy.intercept("GET", "/api/auth/session", { authenticated: false, totpRequired: false });
+    cy.visit("/");
+    cy.get('link[rel="manifest"]').should("have.attr", "href", "/manifest.webmanifest");
+    cy.request("/manifest.webmanifest").then((response) => {
+      const manifest = typeof response.body === "string" ? JSON.parse(response.body) : response.body;
+      expect(manifest.display).to.eq("standalone");
+      manifest.icons.forEach((icon: { src: string }) => {
+        cy.request(icon.src).its("headers.content-type").should("include", "image/png");
+      });
+    });
+  });
+
   it("returns to the login screen when the session expires", () => {
     stubMailbox();
     let authenticated = true;
