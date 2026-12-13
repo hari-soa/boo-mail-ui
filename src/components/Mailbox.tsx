@@ -114,7 +114,10 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
         <button aria-label="Menu" className="p-2 md:hidden" onClick={() => setMenu(!menu)}>
           <Icon name="menu" />
         </button>
-        <h1 className="hidden font-display text-3xl font-semibold tracking-wide sm:block md:w-52">BooMail</h1>
+        <div className="hidden items-center gap-2 sm:flex md:w-52">
+          <img src="/icons/icon-192.png" alt="" className="h-10 w-10 mix-blend-screen" />
+          <h1 className="font-display text-3xl font-semibold tracking-wide">BooMail</h1>
+        </div>
         <form role="search" onSubmit={submitSearch} className="flex max-w-2xl flex-1 items-center gap-2">
           <input
             className="field"

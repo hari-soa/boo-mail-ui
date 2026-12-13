@@ -54,7 +54,7 @@ describe("BooMail", () => {
     const { container } = render(<App />);
     await userEvent.click(await screen.findByText("Friend"));
     expect(screen.getByRole("heading", { name: message.subject })).toBeInTheDocument();
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
     expect(fetchSpy).toHaveBeenCalledWith(
       "/api/messages/1",
       expect.objectContaining({ method: "PATCH", headers: expect.objectContaining({ "X-CSRF-Token": "token" }) }),
