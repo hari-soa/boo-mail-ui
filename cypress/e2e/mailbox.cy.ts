@@ -1,0 +1,63 @@
+const email = "owner@boomail.test";
+
+const message = {
+  id: "11111111-1111-4111-8111-111111111111",
+  folder: "inbox",
+  from: "Friend <friend@example.com>",
+  to: [email],
+  cc: [],
+  subject: "Under the stars",
+  body: "Hello from the night",
+  isRead: false,
+  isStarred: false,
+  labelIds: [],
+  date: "2026-12-13T04:00:00.000Z",
+};
+
+const stubMailbox = () => {
+  cy.intercept("GET", "/api/messages?*", { items: [message], total: 1, page: 1, pageSize: 50 });
+  cy.intercept("GET", "/api/messages/counts", { inbox: 1, drafts: 0, spam: 0 });
+  cy.intercept("GET", "/api/labels", []);
+  cy.intercept("PATCH", "/api/messages/*", { ...message, isRead: true });
+};
+
+describe("BooMail", () => {
+  it("signs in, reads a message and sends a reply", () => {
+    stubMailbox();
+    cy.intercept("GET", "/api/auth/session", { authenticated: false, totpRequired: true });
+    cy.intercept("POST", "/api/auth/login", { authenticated: true, totpRequired: true, email, csrfToken: "token" }).as(
+      "login",
+    );
+    cy.intercept("POST", "/api/messages", { statusCode: 201, body: { ...message, folder: "sent" } }).as("send");
+
+    cy.visit("/");
+    cy.get('[aria-label="Email"]').type(email);
+    cy.get('[aria-label="Password"]').type("a-very-long-test-password");
+    cy.get('[aria-label="Verification code"]').type("123456");
+    cy.contains("button", "Sign in").click();
+    cy.wait("@login").its("request.body.code").should("eq", "123456");
+
+    cy.contains("Under the stars").click();
+    cy.contains("Hello from the night");
+    cy.contains("button", "Reply").click();
+    cy.get('[aria-label="To"]').should("have.value", "friend@example.com");
+    cy.contains("button", "Send").click();
+    cy.wait("@send").its("request.headers").should("have.property", "x-csrf-token", "token");
+    cy.contains("Message sent");
+  });
+
+  it("returns to the login screen when the session expires", () => {
+    stubMailbox();
+    let authenticated = true;
+    cy.intercept("GET", "/api/auth/session", (request) => {
+      request.reply({ authenticated, totpRequired: false, email, csrfToken: "token" });
+    });
+    cy.visit("/");
+    cy.contains("Under the stars").then(() => {
+      authenticated = false;
+      cy.intercept("POST", "/api/sync", { statusCode: 401, body: { error: "Authentication required" } });
+    });
+    cy.get('[aria-label="Refresh"]').click();
+    cy.contains("button", "Sign in");
+  });
+});
