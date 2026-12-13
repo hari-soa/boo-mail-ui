@@ -1,0 +1,66 @@
+import { formatDate } from "../format";
+import type { Label, Message } from "../types";
+import { Icon } from "./Icon";
+import { LabelChip } from "./LabelChip";
+
+interface Props {
+  messages: Message[];
+  labels: Label[];
+  onOpen: (message: Message) => void;
+  onStar: (message: Message) => void;
+}
+
+export const MessageList = ({ messages, labels, onOpen, onStar }: Props) => {
+  if (!messages.length) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-muted">
+        <Icon name="star" />
+        <p className="font-display text-2xl">Nothing but stars here</p>
+      </div>
+    );
+  }
+
+  return (
+    <ul aria-label="Messages" className="divide-y divide-line/70">
+      {messages.map((message) => {
+        const unread = !message.isRead;
+        const outgoing = message.folder === "sent" || message.folder === "drafts";
+        const who = outgoing ? `To: ${message.to.join(", ") || "nobody yet"}` : message.from.replace(/\s*<.*>$/, "");
+        return (
+          <li key={message.id} className={`flex items-center gap-2 pl-3 hover:bg-raised/70 ${unread ? "bg-raised/40" : ""}`}>
+            <button
+              aria-label={message.isStarred ? "Remove star" : "Add star"}
+              aria-pressed={message.isStarred}
+              className={`p-1 ${message.isStarred ? "text-white" : "text-slate-600 hover:text-white"}`}
+              onClick={() => onStar(message)}
+            >
+              <Icon name="star" filled={message.isStarred} />
+            </button>
+            <button
+              className={`grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-3 py-3 pr-4 text-left text-sm md:grid-cols-[11rem_1fr_auto] ${
+                unread ? "font-bold text-white" : "text-slate-400"
+              }`}
+              onClick={() => onOpen(message)}
+            >
+              <span className="truncate">{who}</span>
+              <span className="order-3 col-span-2 flex min-w-0 items-center gap-2 md:order-none md:col-span-1">
+                {labels
+                  .filter((label) => message.labelIds.includes(label.id))
+                  .map((label) => (
+                    <LabelChip key={label.id} label={label} />
+                  ))}
+                <span className="truncate">
+                  {message.subject || "(no subject)"}
+                  <span className="font-normal text-muted"> · {message.body.slice(0, 120)}</span>
+                </span>
+              </span>
+              <time className="text-xs" dateTime={message.date}>
+                {formatDate(message.date)}
+              </time>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
