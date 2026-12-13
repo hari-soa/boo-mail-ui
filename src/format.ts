@@ -66,7 +66,7 @@ const prefixed = (prefix: string, subject: string): string =>
 
 export const replyTo = (message: Message): Draft => ({
   ...emptyDraft,
-  to: message.folder === "sent" ? message.to.join(", ") : (/<([^>]+)>/.exec(message.from)?.[1] ?? message.from),
+  to: message.folder === "sent" ? message.to.join(", ") : (/<([^<>]+)>[^<>]*$/.exec(message.from)?.[1] ?? message.from),
   subject: prefixed("Re:", message.subject),
   body: quote(message),
 });
