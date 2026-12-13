@@ -24,6 +24,17 @@ Open http://localhost:5173. Requests to `/api` are proxied to port 3000.
 
 `npm run build` writes the site to `dist/`. Set `UI_DIST` in the API to that folder so both are served from the same origin.
 
+## Install as an app
+
+Serve BooMail over HTTPS (or open it on localhost), then use the browser itself:
+
+- Chrome or Edge on desktop: the install icon in the address bar
+- Chrome on Android: menu, then "Install app" or "Add to Home screen"
+- Safari on iPhone or iPad: Share, then "Add to Home Screen"
+- Safari on macOS: File, then "Add to Dock"
+
+No service worker is registered, so mail is never cached for offline use.
+
 ## Features
 
 - Inbox, starred, sent, drafts, archive, spam, trash and all mail
