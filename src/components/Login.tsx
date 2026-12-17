@@ -2,25 +2,35 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import type { Session } from "../types";
 
-export const Login = ({ totpRequired, onLogin }: { totpRequired: boolean; onLogin: (session: Session) => void }) => {
+export const Login = ({ onLogin }: { onLogin: (session: Session) => void }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const restart = () => {
+    setVerifying(false);
+    setPassword("");
+    setCode("");
+    setError("");
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      onLogin(await api.login(email, password, code));
+      const session = await api.login(email, password, verifying ? code : undefined);
+      if (session.authenticated) return onLogin(session);
+      setVerifying(Boolean(session.codeRequired));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Login failed");
-      setPassword("");
       setCode("");
-      setBusy(false);
+      if (!verifying) setPassword("");
     }
+    setBusy(false);
   };
 
   return (
@@ -31,39 +41,47 @@ export const Login = ({ totpRequired, onLogin }: { totpRequired: boolean; onLogi
           <h1 className="font-display text-5xl font-semibold tracking-wide">BooMail</h1>
           <p className="mt-1 font-display text-lg text-muted">Your private night sky</p>
         </div>
-        <input
-          className="field"
-          type="email"
-          aria-label="Email"
-          placeholder="Email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <input
-          className="field"
-          type="password"
-          aria-label="Password"
-          placeholder="Password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        {totpRequired && (
-          <input
-            className="field tracking-[0.4em]"
-            aria-label="Verification code"
-            placeholder="000000"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
+        {verifying ? (
+          <>
+            <p className="text-center text-sm text-muted">Enter the code from your authenticator app</p>
+            <input
+              key="code"
+              className="field text-center tracking-[0.4em]"
+              aria-label="Verification code"
+              placeholder="000000"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+              autoFocus
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </>
+        ) : (
+          <>
+            <input
+              className="field"
+              type="email"
+              aria-label="Email"
+              placeholder="Email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            <input
+              className="field"
+              type="password"
+              aria-label="Password"
+              placeholder="Password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </>
         )}
         {error && (
           <p role="alert" className="text-center text-sm text-rose-300">
@@ -71,8 +89,13 @@ export const Login = ({ totpRequired, onLogin }: { totpRequired: boolean; onLogi
           </p>
         )}
         <button className="primary w-full" disabled={busy}>
-          Sign in
+          {verifying ? "Verify" : "Sign in"}
         </button>
+        {verifying && (
+          <button type="button" className="ghost w-full" onClick={restart}>
+            Back
+          </button>
+        )}
       </form>
     </main>
   );

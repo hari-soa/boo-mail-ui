@@ -5,6 +5,7 @@ export type Color = "midnight" | "army" | "burgundy" | "plum" | "teal" | "rust" 
 export interface Session {
   authenticated: boolean;
   totpRequired: boolean;
+  codeRequired?: boolean;
   email?: string;
   csrfToken?: string;
 }
