@@ -6,6 +6,7 @@ import { ComposeWindow } from "./ComposeWindow";
 import { Icon } from "./Icon";
 import { MessageList } from "./MessageList";
 import { MessageView } from "./MessageView";
+import { NotificationToggle } from "./NotificationToggle";
 import { Sidebar } from "./Sidebar";
 
 const emptyPage: Page = { items: [], total: 0, page: 1, pageSize: 50 };
@@ -133,6 +134,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           </button>
         </form>
         <span className="ml-auto hidden truncate text-xs text-muted lg:block">{email}</span>
+        <NotificationToggle onNotice={setNotice} />
         <button aria-label="Refresh" className="ghost" onClick={() => void refresh()}>
           <Icon name="refresh" />
         </button>

@@ -30,6 +30,7 @@ const mockApi = (authenticated: boolean) =>
     if (url === "/api/auth/login") return respond({ error: "Invalid credentials" }, 401);
     if (url === "/api/messages/counts") return respond({ inbox: 1, drafts: 0, spam: 0 });
     if (url === "/api/labels") return respond([]);
+    if (url === "/api/push") return respond({ publicKey: null });
     if (url.startsWith("/api/messages/")) return respond({ ...message, isRead: true });
     return respond({ items: [message], total: 1, page: 1, pageSize: 50 });
   });
