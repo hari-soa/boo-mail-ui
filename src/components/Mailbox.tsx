@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
+import { branchIds } from "../labels";
+import { BulkBar, type BulkAction } from "./BulkBar";
 import { emptyDraft, forward, fromMessage, replyTo, type Draft } from "../format";
-import type { Color, Counts, Label, Message, Page, View } from "../types";
+import type { Counts, Label, Message, Page, View } from "../types";
 import { ComposeWindow } from "./ComposeWindow";
 import { Icon } from "./Icon";
 import { MessageList } from "./MessageList";
@@ -24,6 +26,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState("");
   const [menu, setMenu] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
 
   const report = useCallback((cause: unknown) => {
@@ -74,6 +77,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     setPageNumber(1);
     setPage(emptyPage);
     setOpen(undefined);
+    setSelected([]);
     setSearch("");
     setQuery("");
     setMenu(false);
@@ -105,6 +109,34 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     attempt(async () => {
       const result = await api.sync();
       if (result.imported) setNotice(`${result.imported} new message(s)`);
+    });
+
+  const chosen = page.items.filter((message) => selected.includes(message.id));
+
+  const bulk = (action: BulkAction) =>
+    attempt(async () => {
+      await Promise.all(
+        chosen.map((message) => {
+          if (action === "delete") return api.remove(message.id);
+          if (action === "archive") {
+            return message.folder === "drafts" ? undefined : api.patch(message.id, { folder: "archive" });
+          }
+          return api.patch(message.id, { isRead: action === "read" });
+        }),
+      );
+      setSelected([]);
+    });
+
+  const setLabelOn = (message: Message, id: string, add: boolean) => {
+    const others = message.labelIds.filter((value) => value !== id);
+    return api.patch(message.id, { labelIds: add ? [...others, id] : others });
+  };
+
+  const createAndApply = (name: string, targets: Message[]) =>
+    attempt(async () => {
+      const created = await api.createLabel({ name, color: "midnight", parentId: null });
+      const updated = await Promise.all(targets.map((message) => setLabelOn(message, created.id, true)));
+      setOpen((current) => updated.find((message) => message.id === current?.id) ?? current);
     });
 
   const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
@@ -156,10 +188,13 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
               setDraft(emptyDraft);
               setMenu(false);
             }}
-            onCreateLabel={(name: string, color: Color) => attempt(() => api.createLabel(name, color))}
+            onCreateLabel={(input) => attempt(() => api.createLabel(input))}
+            onUpdateLabel={(id, input) => attempt(() => api.updateLabel(id, input))}
             onDeleteLabel={(entry) => {
-              if (!window.confirm(`Delete the label "${entry.name}"?`)) return;
-              if (label === entry.id) select("inbox");
+              const branch = branchIds(labels, entry.id);
+              const nested = branch.length > 1 ? ` and its ${branch.length - 1} sublabel(s)` : "";
+              if (!window.confirm(`Delete the label "${entry.name}"${nested}? Messages are kept.`)) return;
+              if (label && branch.includes(label)) select("inbox");
               void attempt(() => api.deleteLabel(entry.id));
             }}
           />
@@ -176,19 +211,33 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
               onDelete={() => void leave(() => api.remove(open.id))}
               onStar={() => void patchOpen({ isStarred: !open.isStarred })}
               onUnread={() => void leave(() => api.patch(open.id, { isRead: false }))}
-              onToggleLabel={(id) =>
-                void patchOpen({
-                  labelIds: open.labelIds.includes(id)
-                    ? open.labelIds.filter((value) => value !== id)
-                    : [...open.labelIds, id],
-                })
-              }
+              onToggleLabel={(id) => void patchOpen({
+                labelIds: open.labelIds.includes(id)
+                  ? open.labelIds.filter((value) => value !== id)
+                  : [...open.labelIds, id],
+              })}
+              onCreateLabel={(name) => void createAndApply(name, [open])}
             />
           ) : (
             <>
+              {page.items.length > 0 && (
+                <BulkBar
+                  messages={page.items}
+                  selected={chosen}
+                  labels={labels}
+                  onSelect={setSelected}
+                  onAction={(action) => void bulk(action)}
+                  onToggleLabel={(id, add) =>
+                    void attempt(() => Promise.all(chosen.map((message) => setLabelOn(message, id, add))))
+                  }
+                  onCreateLabel={(name) => void createAndApply(name, chosen)}
+                />
+              )}
               <MessageList
                 messages={page.items}
                 labels={labels}
+                selected={selected}
+                onSelect={setSelected}
                 onOpen={openMessage}
                 onStar={(message) => void attempt(() => api.patch(message.id, { isStarred: !message.isStarred }))}
               />

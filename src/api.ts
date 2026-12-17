@@ -1,4 +1,4 @@
-import type { Color, Compose, Counts, Label, Message, Page, Session, View } from "./types";
+import type { Compose, Counts, Label, LabelInput, Message, Page, Session, View } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -57,7 +57,9 @@ export const api = {
     call<Message>("PATCH", `/messages/${id}`, changes),
   remove: (id: string) => call<void>("DELETE", `/messages/${id}`),
   labels: () => call<Label[]>("GET", "/labels"),
-  createLabel: (name: string, color: Color) => call<Label>("POST", "/labels", { name, color }),
+  createLabel: (input: LabelInput) => call<Label>("POST", "/labels", input),
+  updateLabel: (id: string, changes: Partial<LabelInput & { visible: boolean }>) =>
+    call<Label>("PATCH", `/labels/${id}`, changes),
   deleteLabel: (id: string) => call<void>("DELETE", `/labels/${id}`),
   pushKey: () => call<{ publicKey: string | null }>("GET", "/push"),
   subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>

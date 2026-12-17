@@ -8,9 +8,11 @@ interface Props {
   labels: Label[];
   onOpen: (message: Message) => void;
   onStar: (message: Message) => void;
+  selected: string[];
+  onSelect: (ids: string[]) => void;
 }
 
-export const MessageList = ({ messages, labels, onOpen, onStar }: Props) => {
+export const MessageList = ({ messages, labels, onOpen, onStar, selected, onSelect }: Props) => {
   if (!messages.length) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-muted">
@@ -28,6 +30,18 @@ export const MessageList = ({ messages, labels, onOpen, onStar }: Props) => {
         const who = outgoing ? `To: ${message.to.join(", ") || "nobody yet"}` : message.from.replace(/\s*<.*>$/, "");
         return (
           <li key={message.id} className={`flex items-center gap-2 pl-3 hover:bg-raised/70 ${unread ? "bg-raised/40" : ""}`}>
+            <input
+              type="checkbox"
+              aria-label={`Select ${message.subject || "(no subject)"}`}
+              checked={selected.includes(message.id)}
+              onChange={() =>
+                onSelect(
+                  selected.includes(message.id)
+                    ? selected.filter((id) => id !== message.id)
+                    : [...selected, message.id],
+                )
+              }
+            />
             <button
               aria-label={message.isStarred ? "Remove star" : "Add star"}
               aria-pressed={message.isStarred}

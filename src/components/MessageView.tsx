@@ -1,6 +1,8 @@
-import { colorClasses } from "../format";
+import { labelTree } from "../labels";
 import type { Folder, Label, Message } from "../types";
 import { Icon } from "./Icon";
+import { LabelChip } from "./LabelChip";
+import { LabelMenu } from "./LabelMenu";
 
 interface Props {
   message: Message;
@@ -13,6 +15,7 @@ interface Props {
   onStar: () => void;
   onUnread: () => void;
   onToggleLabel: (id: string) => void;
+  onCreateLabel: (name: string) => void;
 }
 
 export const MessageView = (props: Props) => {
@@ -46,6 +49,12 @@ export const MessageView = (props: Props) => {
         <button className="ghost" onClick={props.onUnread}>
           Mark unread
         </button>
+        <LabelMenu
+          labels={labels}
+          applied={[message.labelIds]}
+          onToggle={props.onToggleLabel}
+          onCreate={props.onCreateLabel}
+        />
       </div>
       <div className="flex items-start gap-3">
         <h2 className="flex-1 font-display text-3xl font-semibold break-words">{message.subject || "(no subject)"}</h2>
@@ -62,23 +71,18 @@ export const MessageView = (props: Props) => {
         to {message.to.join(", ")}
         {message.cc.length > 0 && ` · cc ${message.cc.join(", ")}`} · {new Date(message.date).toLocaleString("en-GB")}
       </p>
-      {labels.length > 0 && (
+      {message.labelIds.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Message labels">
-          {labels.map((label) => {
-            const active = message.labelIds.includes(label.id);
-            return (
-              <button
-                key={label.id}
-                aria-pressed={active}
-                className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
-                  active ? `border-white/40 text-white ${colorClasses[label.color]}` : "border-line text-muted"
-                }`}
-                onClick={() => props.onToggleLabel(label.id)}
-              >
-                {label.name}
-              </button>
-            );
-          })}
+          {labelTree(labels)
+            .filter((node) => message.labelIds.includes(node.label.id))
+            .map((node) => (
+              <LabelChip
+                key={node.label.id}
+                label={node.label}
+                name={node.path}
+                onRemove={() => props.onToggleLabel(node.label.id)}
+              />
+            ))}
         </div>
       )}
       <div className="mt-6 border-t border-line pt-6 text-sm leading-7 break-words whitespace-pre-wrap text-slate-200">

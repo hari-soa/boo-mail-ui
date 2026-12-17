@@ -19,7 +19,7 @@ const stubMailbox = () => {
   cy.intercept("GET", "/api/messages/counts", { inbox: 1, drafts: 0, spam: 0 });
   cy.intercept("GET", "/api/labels", []);
   cy.intercept("GET", "/api/push", { publicKey: null });
-  cy.intercept("PATCH", "/api/messages/*", { ...message, isRead: true });
+  cy.intercept("PATCH", "/api/messages/*", { ...message, isRead: true }).as("patch");
 };
 
 describe("BooMail", () => {
@@ -67,6 +67,19 @@ describe("BooMail", () => {
     cy.get('[aria-label="Notifications"]').should("be.visible");
     cy.contains("button", /install/i).should("not.exist");
     cy.request("/sw.js").its("body").should("include", "showNotification");
+  });
+
+  it("labels several messages at once", () => {
+    stubMailbox();
+    cy.intercept("GET", "/api/labels", [
+      { id: "22222222-2222-4222-8222-222222222222", name: "Work", color: "army", parentId: null, visible: true, unread: 1 },
+    ]);
+    cy.intercept("GET", "/api/auth/session", { authenticated: true, totpRequired: false, email, csrfToken: "token" });
+    cy.visit("/");
+    cy.get('[aria-label="Select all"]').check();
+    cy.contains("button", "Label as").click();
+    cy.contains("label", "Work").find("input").click();
+    cy.wait("@patch").its("request.body.labelIds").should("deep.equal", ["22222222-2222-4222-8222-222222222222"]);
   });
 
   it("returns to the login screen when the session expires", () => {
