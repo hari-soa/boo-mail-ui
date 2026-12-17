@@ -1,7 +1,11 @@
-import type { VercelConfig } from "@vercel/config/v1";
 
-const apiUrl = process.env.API_URL?.replace(/\/+$/, "");
-if (!apiUrl?.startsWith("https://")) throw new Error("Set API_URL to the https address of the BooMail API");
+import { routes, type VercelConfig } from "@vercel/config/v1";
+
+const apiUrl = process.env.API_URL?.trim().replace(/\/+$/, "");
+
+if (apiUrl && !apiUrl.startsWith("https://")) {
+  throw new Error("API_URL must use HTTPS");
+}
 
 const headers = {
   "Content-Security-Policy":
@@ -10,12 +14,27 @@ const headers = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Permissions-Policy":
+    "camera=(), microphone=(), geolocation=(), payment=()",
   "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
 
 export const config: VercelConfig = {
   framework: "vite",
-  rewrites: [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }],
-  headers: [{ source: "/(.*)", headers: Object.entries(headers).map(([key, value]) => ({ key, value })) }],
+  buildCommand: "npm run build",
+  outputDirectory: "dist",
+
+  rewrites: apiUrl
+    ? [routes.rewrite("/api/:path*", `${apiUrl}/api/:path*`)]
+    : [],
+
+  headers: [
+    routes.header(
+      "/(.*)",
+      Object.entries(headers).map(([key, value]) => ({
+        key,
+        value,
+      })),
+    ),
+  ],
 };
