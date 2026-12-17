@@ -18,6 +18,7 @@ const stubMailbox = () => {
   cy.intercept("GET", "/api/messages?*", { items: [message], total: 1, page: 1, pageSize: 50 });
   cy.intercept("GET", "/api/messages/counts", { inbox: 1, drafts: 0, spam: 0 });
   cy.intercept("GET", "/api/labels", []);
+  cy.intercept("GET", "/api/push", { publicKey: null });
   cy.intercept("PATCH", "/api/messages/*", { ...message, isRead: true });
 };
 
@@ -57,6 +58,15 @@ describe("BooMail", () => {
         cy.request(icon.src).its("headers.content-type").should("include", "image/png");
       });
     });
+  });
+
+  it("has no install button and serves the notification worker", () => {
+    stubMailbox();
+    cy.intercept("GET", "/api/auth/session", { authenticated: true, totpRequired: false, email, csrfToken: "token" });
+    cy.visit("/");
+    cy.get('[aria-label="Notifications"]').should("be.visible");
+    cy.contains("button", /install/i).should("not.exist");
+    cy.request("/sw.js").its("body").should("include", "showNotification");
   });
 
   it("returns to the login screen when the session expires", () => {

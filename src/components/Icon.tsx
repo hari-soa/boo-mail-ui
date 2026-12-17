@@ -14,6 +14,7 @@ const paths = {
   back: "M19 12H5 M11 6l-6 6 6 6",
   close: "M6 6l12 12 M18 6L6 18",
   plus: "M12 5v14 M5 12h14",
+  bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 21h4",
   mail: "M3 6h18v12H3z M3 7l9 7 9-7",
 };
 

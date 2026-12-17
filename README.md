@@ -47,7 +47,11 @@ Serve BooMail over HTTPS (or open it on localhost), then use the browser itself:
 - Safari on iPhone or iPad: Share, then "Add to Home Screen"
 - Safari on macOS: File, then "Add to Dock"
 
-No service worker is registered, so mail is never cached for offline use.
+The app has no install button, and mail is never cached for offline use.
+
+## Notifications
+
+Sign in and press the bell on each device. On iPhone and iPad (iOS 16.4 or later), first add BooMail to the Home Screen and open it from that icon. Notifications keep arriving after you sign out, until you press the bell again. The service worker ([public/sw.js](public/sw.js)) only shows notifications.
 
 ## Features
 

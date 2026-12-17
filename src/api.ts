@@ -59,5 +59,9 @@ export const api = {
   labels: () => call<Label[]>("GET", "/labels"),
   createLabel: (name: string, color: Color) => call<Label>("POST", "/labels", { name, color }),
   deleteLabel: (id: string) => call<void>("DELETE", `/labels/${id}`),
+  pushKey: () => call<{ publicKey: string | null }>("GET", "/push"),
+  subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    call<void>("POST", "/push/subscribe", subscription),
+  unsubscribePush: (endpoint: string) => call<void>("POST", "/push/unsubscribe", { endpoint }),
   sync: () => call<{ configured: boolean; imported: number }>("POST", "/sync"),
 };
