@@ -51,7 +51,7 @@ The app has no install button, and mail is never cached for offline use.
 
 ## Notifications
 
-Sign in and press the bell on each device. On iPhone and iPad (iOS 16.4 or later), first add BooMail to the Home Screen and open it from that icon. Notifications keep arriving after you sign out, until you press the bell again. The service worker ([public/sw.js](public/sw.js)) only shows notifications.
+Sign in on each device and allow notifications when the browser asks. On iPhone and iPad (iOS 16.4 or later), first add BooMail to the Home Screen and open it from that icon. Notifications keep arriving after you sign out, until you turn them off in the device or browser settings. The service worker ([public/sw.js](public/sw.js)) only shows notifications.
 
 ## Features
 

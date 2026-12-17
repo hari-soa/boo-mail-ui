@@ -9,12 +9,10 @@ const paths = {
   all: "M3 6h18v12H3z M3 7l9 7 9-7",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M16 16l5 5",
   refresh: "M20 11a8 8 0 1 0-2.3 6.7 M20 4v7h-7",
-  logout: "M10 4H4v16h6 M16 8l4 4-4 4 M20 12H9",
   menu: "M4 7h16 M4 12h16 M4 17h16",
   back: "M19 12H5 M11 6l-6 6 6 6",
   close: "M6 6l12 12 M18 6L6 18",
   plus: "M12 5v14 M5 12h14",
-  bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 21h4",
   mail: "M3 6h18v12H3z M3 7l9 7 9-7",
 };
 

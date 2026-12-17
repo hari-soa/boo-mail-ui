@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
+import { askPermission } from "../push";
 import type { Session } from "../types";
 
 export const Login = ({ onLogin }: { onLogin: (session: Session) => void }) => {
@@ -19,6 +20,7 @@ export const Login = ({ onLogin }: { onLogin: (session: Session) => void }) => {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    askPermission();
     setBusy(true);
     setError("");
     try {

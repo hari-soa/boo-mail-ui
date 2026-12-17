@@ -70,7 +70,8 @@ describe("BooMail", () => {
     stubMailbox();
     cy.intercept("GET", "/api/auth/session", { authenticated: true, totpRequired: false, email, csrfToken: "token" });
     cy.visit("/");
-    cy.get('[aria-label="Notifications"]').should("be.visible");
+    cy.contains("nav button", "Sign out").should("be.visible");
+    cy.get('[aria-label="Notifications"]').should("not.exist");
     cy.contains("button", /install/i).should("not.exist");
     cy.request("/sw.js").its("body").should("include", "showNotification");
   });

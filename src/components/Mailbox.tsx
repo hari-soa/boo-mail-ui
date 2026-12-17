@@ -3,12 +3,12 @@ import { api } from "../api";
 import { branchIds } from "../labels";
 import { BulkBar, type BulkAction } from "./BulkBar";
 import { emptyDraft, forward, fromMessage, replyTo, type Draft } from "../format";
+import { syncPush } from "../push";
 import type { Counts, Label, Message, Page, View } from "../types";
 import { ComposeWindow } from "./ComposeWindow";
 import { Icon } from "./Icon";
 import { MessageList } from "./MessageList";
 import { MessageView } from "./MessageView";
-import { NotificationToggle } from "./NotificationToggle";
 import { Sidebar } from "./Sidebar";
 
 const emptyPage: Page = { items: [], total: 0, page: 1, pageSize: 50 };
@@ -55,6 +55,10 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     const timer = window.setInterval(() => void reload(), 30_000);
     return () => window.clearInterval(timer);
   }, [reload]);
+
+  useEffect(() => {
+    syncPush().catch(report);
+  }, [report]);
 
   useEffect(() => {
     if (!notice) return;
@@ -166,12 +170,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           </button>
         </form>
         <span className="ml-auto hidden truncate text-xs text-muted lg:block">{email}</span>
-        <NotificationToggle onNotice={setNotice} />
         <button aria-label="Refresh" className="ghost" onClick={() => void refresh()}>
           <Icon name="refresh" />
-        </button>
-        <button aria-label="Sign out" className="ghost" onClick={onLogout}>
-          <Icon name="logout" />
         </button>
       </header>
       <div className="relative flex min-h-0 flex-1">
@@ -182,6 +182,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             view={view}
             label={label}
             counts={counts}
+            onSignOut={onLogout}
             labels={labels}
             onSelect={select}
             onCompose={() => {
