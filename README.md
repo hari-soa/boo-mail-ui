@@ -20,7 +20,21 @@ Open http://localhost:5173. Requests to `/api` are proxied to port 3000.
 | `npm test` | Unit tests with Vitest and Testing Library |
 | `npm run e2e` | Cypress tests against a stubbed API |
 
-## Production
+## Deploy on Vercel
+
+Import this repository in Vercel and set these environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `API_URL` | Address of the API, for example `https://your-api.onrender.com` |
+| `MAIL_RELAY_SECRET` | The same value as on the API |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Mailbox used to send. For Gmail: `smtp.gmail.com`, `465`, the address and an app password |
+
+[vercel.ts](vercel.ts) forwards `/api` to the API, so the browser only talks to one origin, and sets the security headers. [api/relay.ts](api/relay.ts) sends mail for the API, only with the shared secret and only as `SMTP_USER`.
+
+The Vercel Hobby plan is for personal, non-commercial use.
+
+## Self-hosting
 
 `npm run build` writes the site to `dist/`. Set `UI_DIST` in the API to that folder so both are served from the same origin.
 
