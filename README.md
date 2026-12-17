@@ -56,5 +56,7 @@ Sign in and press the bell on each device. On iPhone and iPad (iOS 16.4 or later
 ## Features
 
 - Inbox, starred, sent, drafts, archive, spam, trash and all mail
-- Labels in dark colors, search, reply and forward
+- Labels in dark colors: nested, renamed, recolored or hidden, with unread counts
+- Selection of several messages to archive, delete, mark or label them
+- Search, reply and forward
 - Sign out after 15 minutes without activity

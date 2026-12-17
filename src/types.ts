@@ -27,6 +27,15 @@ export interface Label {
   id: string;
   name: string;
   color: Color;
+  parentId: string | null;
+  visible: boolean;
+  unread: number;
+}
+
+export interface LabelInput {
+  name: string;
+  color: Color;
+  parentId: string | null;
 }
 
 export interface Counts {
