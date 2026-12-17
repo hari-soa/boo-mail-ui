@@ -22,12 +22,16 @@ const message: Message = {
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const mockApi = (authenticated: boolean) =>
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
     if (url === "/api/auth/session") {
       return respond({ authenticated, totpRequired: true, email: "owner@boomail.test", csrfToken: "token" });
     }
-    if (url === "/api/auth/login") return respond({ error: "Invalid credentials" }, 401);
+    if (url === "/api/auth/login") {
+      return String(init?.body).includes('"code"')
+        ? respond({ error: "Invalid code" }, 401)
+        : respond({ authenticated: false, totpRequired: true, codeRequired: true });
+    }
     if (url === "/api/messages/counts") return respond({ inbox: 1, drafts: 0, spam: 0 });
     if (url === "/api/labels") return respond([]);
     if (url === "/api/push") return respond({ publicKey: null });
@@ -40,14 +44,17 @@ afterEach(() => {
 });
 
 describe("BooMail", () => {
-  it("shows the login form with a verification code and reports errors", async () => {
+  it("asks for the verification code on a second screen and reports errors", async () => {
     mockApi(false);
     render(<App />);
     await userEvent.type(await screen.findByLabelText("Email"), "owner@boomail.test");
-    await userEvent.type(screen.getByLabelText("Password"), "wrong");
-    await userEvent.type(screen.getByLabelText("Verification code"), "123456");
+    await userEvent.type(screen.getByLabelText("Password"), "a-password");
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid credentials");
+    await userEvent.type(await screen.findByLabelText("Verification code"), "123456");
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid code");
   });
 
   it("renders hostile content as text and marks an opened message as read", async () => {

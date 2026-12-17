@@ -23,6 +23,33 @@
       opacity: 0.15;
     }
   }
+
+  --animate-drift: drift 90s ease-in-out infinite alternate;
+  --animate-shoot: shoot 9s linear infinite;
+
+  @keyframes drift {
+    from {
+      transform: translateX(-12vw);
+    }
+    to {
+      transform: translateX(22vw);
+    }
+  }
+
+  @keyframes shoot {
+    0% {
+      opacity: 0;
+      transform: rotate(145deg) translateX(0);
+    }
+    2% {
+      opacity: 1;
+    }
+    12%,
+    100% {
+      opacity: 0;
+      transform: rotate(145deg) translateX(55vmax);
+    }
+  }
 }
 
 @layer base {
@@ -60,6 +87,42 @@
 
   .ghost {
     @apply rounded-full border border-line px-4 py-2 text-sm text-slate-300 transition hover:border-slate-500 hover:text-white;
+  }
+}
+
+@layer components {
+  .cloud {
+    @apply animate-drift absolute rounded-full blur-3xl;
+    background: radial-gradient(closest-side, rgb(120 140 190 / 0.16), transparent);
+  }
+
+  .cloud-high {
+    @apply top-[2%] left-[-5%] h-64 w-[55vw];
+  }
+
+  .cloud-middle {
+    @apply top-[38%] left-[45%] h-80 w-[60vw] [animation-delay:-45s];
+  }
+
+  .cloud-low {
+    @apply top-[70%] left-[5%] h-72 w-[65vw] [animation-delay:-70s] [animation-duration:120s];
+  }
+
+  .meteor {
+    @apply animate-shoot absolute h-px w-28 opacity-0;
+    background: linear-gradient(to right, transparent, white);
+  }
+
+  .meteor-first {
+    @apply top-[8%] left-[75%];
+  }
+
+  .meteor-second {
+    @apply top-[22%] left-[40%] [animation-delay:3.5s] [animation-duration:13s];
+  }
+
+  .meteor-third {
+    @apply top-[5%] left-[95%] [animation-delay:7s] [animation-duration:17s];
   }
 }
 

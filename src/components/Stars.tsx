@@ -10,15 +10,23 @@ const stars = Array.from({ length: 140 }, (_, index) => ({
   y: random(index + 201) * 100,
   radius: 0.4 + random(index + 401) * 0.9,
   opacity: 0.25 + random(index + 601) * 0.6,
-  twinkle: index % 5 === 0 ? `animate-twinkle ${delays[index % 4]}` : "",
+  twinkle: index % 3 === 0 ? `animate-twinkle ${delays[index % 4]}` : "",
 }));
 
 export const Stars = () => (
-  <svg aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full">
-    {stars.map((star, index) => (
-      <g key={index} opacity={star.opacity}>
-        <circle cx={`${star.x}%`} cy={`${star.y}%`} r={star.radius} fill="white" className={star.twinkle} />
-      </g>
-    ))}
-  </svg>
+  <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <svg className="absolute inset-0 h-full w-full">
+      {stars.map((star, index) => (
+        <g key={index} opacity={star.opacity}>
+          <circle cx={`${star.x}%`} cy={`${star.y}%`} r={star.radius} fill="white" className={star.twinkle} />
+        </g>
+      ))}
+    </svg>
+    <div className="cloud cloud-high" />
+    <div className="cloud cloud-middle" />
+    <div className="cloud cloud-low" />
+    <span className="meteor meteor-first" />
+    <span className="meteor meteor-second" />
+    <span className="meteor meteor-third" />
+  </div>
 );

@@ -19,10 +19,11 @@ interface Props extends LabelActions {
   counts: Counts;
   labels: Label[];
   onCompose: () => void;
+  onSignOut: () => void;
   onSelect: (view: View, label?: string) => void;
 }
 
-export const Sidebar = ({ view, label, counts, labels, onCompose, onSelect, ...actions }: Props) => {
+export const Sidebar = ({ view, label, counts, labels, onCompose, onSelect, onSignOut, ...actions }: Props) => {
   const item = (active: boolean) =>
     `flex w-full items-center gap-3 rounded-full px-4 py-2 text-sm transition ${
       active ? "bg-raised text-white" : "text-slate-400 hover:bg-panel hover:text-white"
@@ -50,6 +51,11 @@ export const Sidebar = ({ view, label, counts, labels, onCompose, onSelect, ...a
         );
       })}
       <LabelList labels={labels} active={label} itemClass={item} onSelect={(id) => onSelect("all", id)} {...actions} />
+      <div className="mt-auto pt-4">
+        <button className="ghost w-full" onClick={onSignOut}>
+          Sign out
+        </button>
+      </div>
     </nav>
   );
 };

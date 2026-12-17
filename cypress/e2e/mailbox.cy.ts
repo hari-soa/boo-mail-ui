@@ -26,16 +26,22 @@ describe("BooMail", () => {
   it("signs in, reads a message and sends a reply", () => {
     stubMailbox();
     cy.intercept("GET", "/api/auth/session", { authenticated: false, totpRequired: true });
-    cy.intercept("POST", "/api/auth/login", { authenticated: true, totpRequired: true, email, csrfToken: "token" }).as(
-      "login",
-    );
+    cy.intercept("POST", "/api/auth/login", (request) => {
+      request.reply(
+        request.body.code
+          ? { authenticated: true, totpRequired: true, email, csrfToken: "token" }
+          : { authenticated: false, totpRequired: true, codeRequired: true },
+      );
+    }).as("login");
     cy.intercept("POST", "/api/messages", { statusCode: 201, body: { ...message, folder: "sent" } }).as("send");
 
     cy.visit("/");
     cy.get('[aria-label="Email"]').type(email);
     cy.get('[aria-label="Password"]').type("a-very-long-test-password");
-    cy.get('[aria-label="Verification code"]').type("123456");
     cy.contains("button", "Sign in").click();
+    cy.wait("@login").its("request.body.code").should("be.undefined");
+    cy.get('[aria-label="Verification code"]').type("123456");
+    cy.contains("button", "Verify").click();
     cy.wait("@login").its("request.body.code").should("eq", "123456");
 
     cy.contains("Under the stars").click();
@@ -64,7 +70,8 @@ describe("BooMail", () => {
     stubMailbox();
     cy.intercept("GET", "/api/auth/session", { authenticated: true, totpRequired: false, email, csrfToken: "token" });
     cy.visit("/");
-    cy.get('[aria-label="Notifications"]').should("be.visible");
+    cy.contains("nav button", "Sign out").should("be.visible");
+    cy.get('[aria-label="Notifications"]').should("not.exist");
     cy.contains("button", /install/i).should("not.exist");
     cy.request("/sw.js").its("body").should("include", "showNotification");
   });

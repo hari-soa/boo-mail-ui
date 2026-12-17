@@ -49,7 +49,7 @@ export const App = () => {
       ) : session?.authenticated ? (
         <Secured email={session.email ?? ""} onLogout={logout} />
       ) : (
-        session && <Login totpRequired={session.totpRequired} onLogin={setSession} />
+        session && <Login onLogin={setSession} />
       )}
     </>
   );
