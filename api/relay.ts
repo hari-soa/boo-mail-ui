@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
     await transport.sendMail({ from: SMTP_USER, to: mail.to, cc: mail.cc, subject: mail.subject, text: mail.body });
   } catch (error) {
     console.error("SMTP error:", error instanceof Error ? error.message : error);
-    return new Response(null, { status: 502 });
+    return Response.json({ code: (error as { code?: unknown }).code }, { status: 502 });
   }
   return new Response(null, { status: 204 });
 }
