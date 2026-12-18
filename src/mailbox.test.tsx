@@ -168,6 +168,20 @@ describe("mailbox", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull());
   });
 
+  it("refreshes when you pull the list down, but not for a short pull", async () => {
+    render(<App />);
+    await screen.findByText("Ada");
+    const list = screen.getByRole("main");
+    fireEvent.touchStart(list, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(list, { touches: [{ clientY: 140 }] });
+    fireEvent.touchEnd(list);
+    expect(screen.queryByText("You are up to date")).toBeNull();
+    fireEvent.touchStart(list, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(list, { touches: [{ clientY: 320 }] });
+    fireEvent.touchEnd(list);
+    expect(await screen.findByText("You are up to date")).toBeInTheDocument();
+  });
+
   it("explains an empty Starred view and shows the star state from the server", async () => {
     render(<App />);
     await userEvent.click(await folder(/Starred/));

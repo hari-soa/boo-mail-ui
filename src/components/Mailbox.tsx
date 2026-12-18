@@ -6,6 +6,7 @@ import { emptyDraft, forward, fromMessage, replyTo, type Draft } from "../format
 import { syncPush } from "../push";
 import { useBackLayers } from "../useBackLayers";
 import { useEdgeSwipe } from "../useEdgeSwipe";
+import { usePullToRefresh } from "../usePullToRefresh";
 import type { Counts, Label, Message, Page, View } from "../types";
 import { ComposeWindow } from "./ComposeWindow";
 import { Icon } from "./Icon";
@@ -62,6 +63,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
+  const scroller = useRef<HTMLElement>(null);
   const closeCompose = useRef<() => boolean>(undefined);
 
   const report = useCallback((cause: unknown) => {
@@ -227,6 +229,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       setOpen((current) => updated.find((message) => message.id === current?.id) ?? current);
     });
 
+  const { pull, ready } = usePullToRefresh(scroller, () => void refresh(), !open && !refreshing);
+
   const goBack = useBackLayers(
     [Boolean(open), menu, Boolean(draft)],
     [() => setOpen(undefined), () => setMenu(false), () => closeCompose.current?.() ?? setDraft(undefined)],
@@ -307,7 +311,17 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             }}
           />
         </aside>
-        <main className="min-w-0 flex-1 overflow-y-auto border-line bg-panel/60 md:mr-3 md:mb-3 md:rounded-2xl md:border">
+        <main
+          ref={scroller}
+          className="relative min-w-0 flex-1 overflow-y-auto border-line bg-panel/60 md:mr-3 md:mb-3 md:rounded-2xl md:border"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none flex items-end justify-center overflow-hidden text-xs text-muted transition-[height] duration-150"
+            style={{ height: refreshing ? 44 : pull }}
+          >
+            <span className="pb-2">{refreshing ? <Spinner /> : ready ? "Release to refresh" : pull > 8 ? "Pull to refresh" : ""}</span>
+          </div>
           {open ? (
             <MessageView
               message={open}
