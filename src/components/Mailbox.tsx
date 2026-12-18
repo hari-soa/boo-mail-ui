@@ -137,6 +137,14 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     await reload();
   };
 
+  const toggleStar = (message: Message) => {
+    const isStarred = !message.isStarred;
+    const mark = (item: Message) => (item.id === message.id ? { ...item, isStarred } : item);
+    setPage((current) => ({ ...current, items: current.items.map(mark) }));
+    setOpen((current) => current && mark(current));
+    return attempt(() => api.patch(message.id, { isStarred }));
+  };
+
   const chosen = page.items.filter((message) => selected.includes(message.id));
 
   const bulk = (action: BulkAction) =>
@@ -232,7 +240,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
               onForward={() => setDraft(forward(open))}
               onMove={(folder) => void leave(() => api.patch(open.id, { folder }))}
               onDelete={() => void leave(() => api.remove(open.id))}
-              onStar={() => void patchOpen({ isStarred: !open.isStarred })}
+              onStar={() => void toggleStar(open)}
               onUnread={() => void leave(() => api.patch(open.id, { isRead: false }))}
               onToggleLabel={(id) => void patchOpen({
                 labelIds: open.labelIds.includes(id)
@@ -257,12 +265,13 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                 />
               )}
               <MessageList
+                view={view}
                 messages={page.items}
                 labels={labels}
                 selected={selected}
                 onSelect={setSelected}
                 onOpen={openMessage}
-                onStar={(message) => void attempt(() => api.patch(message.id, { isStarred: !message.isStarred }))}
+                onStar={(message) => void toggleStar(message)}
               />
               {pages > 1 && (
                 <div className="flex items-center justify-center gap-4 p-4 text-sm text-muted">
