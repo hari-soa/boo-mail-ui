@@ -79,7 +79,7 @@ describe("BooMail", () => {
   it("labels several messages at once", () => {
     stubMailbox();
     cy.intercept("GET", "/api/labels", [
-      { id: "22222222-2222-4222-8222-222222222222", name: "Work", color: "army", parentId: null, visible: true, unread: 1 },
+      { id: "22222222-2222-4222-8222-222222222222", name: "Work", color: "army", parentId: null, visible: true, unread: 1, system: false, rules: [] },
     ]);
     cy.intercept("GET", "/api/auth/session", { authenticated: true, totpRequired: false, email, csrfToken: "token" });
     cy.visit("/");

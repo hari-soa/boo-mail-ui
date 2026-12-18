@@ -278,6 +278,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             }}
             onCreateLabel={(input) => attempt(() => api.createLabel(input))}
             onUpdateLabel={(id, input) => attempt(() => api.updateLabel(id, input))}
+            onRulesChange={() => void reload()}
             onDeleteLabel={(entry) => {
               const branch = branchIds(labels, entry.id);
               const nested = branch.length > 1 ? ` and its ${branch.length - 1} sublabel(s)` : "";
@@ -363,7 +364,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       )}
       <p
         role={failed ? "alert" : "status"}
-        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-burgundy text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
+        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-danger text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
       >
         {notice}
       </p>

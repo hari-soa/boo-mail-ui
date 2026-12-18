@@ -1,6 +1,18 @@
 export type Folder = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
 export type View = Folder | "starred" | "all";
-export type Color = "midnight" | "army" | "burgundy" | "plum" | "teal" | "rust" | "ochre" | "slate";
+export type Color =
+  | "midnight"
+  | "army"
+  | "teal"
+  | "rust"
+  | "ochre"
+  | "slate"
+  | "indigo"
+  | "white"
+  | "blue"
+  | "orange"
+  | "green"
+  | "graphite";
 
 export interface Session {
   authenticated: boolean;
@@ -24,7 +36,16 @@ export interface Message {
   date: string;
 }
 
+export interface Rule {
+  id: string;
+  kind: "sender" | "keyword";
+  pattern: string;
+  builtin: boolean;
+}
+
 export interface Label {
+  system: boolean;
+  rules: Rule[];
   id: string;
   name: string;
   color: Color;
