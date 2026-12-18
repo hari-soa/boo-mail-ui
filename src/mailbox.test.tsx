@@ -182,6 +182,44 @@ describe("mailbox", () => {
     expect(await screen.findByText("You are up to date")).toBeInTheDocument();
   });
 
+  it("archives with a swipe right, deletes with a swipe left and ignores a short swipe", async () => {
+    render(<App />);
+    const row = async (name: string) => (await screen.findByText(name)).closest("li") as HTMLElement;
+    const drag = (target: HTMLElement, from: number, to: number) => {
+      fireEvent.touchStart(target, { touches: [{ clientX: from, clientY: 80 }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: to, clientY: 84 }] });
+      fireEvent.touchEnd(target);
+    };
+    drag(await row("Ada"), 100, 150);
+    expect(state.messages[0]!.folder).toBe("inbox");
+    drag(await row("Ada"), 100, 260);
+    await waitFor(() => expect(state.messages[0]!.folder).toBe("archive"));
+    drag(await row("Bob"), 260, 100);
+    await waitFor(() => expect(state.messages[1]!.folder).toBe("trash"));
+    expect(await screen.findByText("Nothing but stars here")).toBeInTheDocument();
+  });
+
+  it("opens an action menu on a long press or a right click", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    const ada = (await screen.findByText("Ada")).closest("li") as HTMLElement;
+    fireEvent.touchStart(ada, { touches: [{ clientX: 120, clientY: 80 }] });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const menu = await screen.findByRole("dialog", { name: "Message actions" });
+    expect(within(menu).getByRole("button", { name: "Mark as unread" })).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: "Archive" })).toBeInTheDocument();
+    await user.click(within(menu).getByRole("button", { name: "Mark as unread" }));
+    expect(state.messages[0]!.isRead).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "Message actions" })).toBeNull();
+    fireEvent.contextMenu((await screen.findByText("Bob")).closest("li") as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "Star" }));
+    expect(state.messages[1]!.isStarred).toBe(true);
+    fireEvent.contextMenu((await screen.findByText("Ada")).closest("li") as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    expect(await screen.findByText("1 selected")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Message actions" })).toBeNull();
+  });
+
   it("explains an empty Starred view and shows the star state from the server", async () => {
     render(<App />);
     await userEvent.click(await folder(/Starred/));

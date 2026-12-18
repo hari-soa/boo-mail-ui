@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { api } from "../api";
 import { branchIds } from "../labels";
 import { BulkBar, type BulkAction } from "./BulkBar";
+import { ActionSheet } from "./ActionSheet";
+import type { RowAction } from "../rowActions";
 import { emptyDraft, forward, fromMessage, replyTo, type Draft } from "../format";
 import { syncPush } from "../push";
 import { useBackLayers } from "../useBackLayers";
@@ -55,6 +57,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [labels, setLabels] = useState<Label[]>([]);
   const [open, setOpen] = useState<Message>();
   const [draft, setDraft] = useState<Draft>();
+  const [sheet, setSheet] = useState<Message>();
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -202,20 +205,48 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   const chosen = page.items.filter((message) => selected.includes(message.id));
 
+  const runOn = (message: Message, action: RowAction): Promise<unknown> | undefined => {
+    const { id } = message;
+    switch (action) {
+      case "delete":
+        return api.remove(id);
+      case "restore":
+        return api.restore(id);
+      case "archive":
+        return message.folder === "drafts" ? undefined : api.patch(id, { folder: "archive" });
+      case "spam":
+        return message.folder === "drafts" ? undefined : api.patch(id, { folder: "spam" });
+      case "inbox":
+        return api.patch(id, { folder: "inbox" });
+      case "read":
+        return api.patch(id, { isRead: true });
+      case "unread":
+        return api.patch(id, { isRead: false });
+      case "star":
+        return api.patch(id, { isStarred: true });
+      case "unstar":
+        return api.patch(id, { isStarred: false });
+      case "select":
+        return undefined;
+    }
+  };
+
   const bulk = (action: BulkAction) =>
     attempt(async () => {
-      await Promise.all(
-        chosen.map((message) => {
-          if (action === "delete") return api.remove(message.id);
-          if (action === "restore") return api.restore(message.id);
-          if (action === "archive") {
-            return message.folder === "drafts" ? undefined : api.patch(message.id, { folder: "archive" });
-          }
-          return api.patch(message.id, { isRead: action === "read" });
-        }),
-      );
+      await Promise.all(chosen.map((message) => runOn(message, action)));
       setSelected([]);
     });
+
+  const rowAction = (message: Message, action: RowAction) => {
+    setSheet(undefined);
+    if (action === "select") {
+      setSelected((current) => (current.includes(message.id) ? current : [...current, message.id]));
+      return;
+    }
+    return attempt(async () => {
+      await runOn(message, action);
+    });
+  };
 
   const setLabelOn = (message: Message, id: string, add: boolean) => {
     const others = message.labelIds.filter((value) => value !== id);
@@ -232,8 +263,13 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const { pull, ready } = usePullToRefresh(scroller, () => void refresh(), !open && !refreshing);
 
   const goBack = useBackLayers(
-    [Boolean(open), menu, Boolean(draft)],
-    [() => setOpen(undefined), () => setMenu(false), () => closeCompose.current?.() ?? setDraft(undefined)],
+    [Boolean(open), menu, Boolean(sheet), Boolean(draft)],
+    [
+      () => setOpen(undefined),
+      () => setMenu(false),
+      () => setSheet(undefined),
+      () => closeCompose.current?.() ?? setDraft(undefined),
+    ],
   );
 
   useEdgeSwipe(() => {
@@ -376,6 +412,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   onSelect={setSelected}
                   onOpen={openMessage}
                   onStar={(message) => void toggleStar(message)}
+                onAct={rowAction}
+                onMenu={setSheet}
                 />
               )}
               {hasMore && <LoadMore busy={loadingMore} onLoad={loadMore} />}
@@ -383,6 +421,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           )}
         </main>
       </div>
+      {sheet && <ActionSheet message={sheet} onPick={(action) => void rowAction(sheet, action)} onClose={() => setSheet(undefined)} />}
       {draft && (
         <ComposeWindow
           key={draft.id ?? draft.subject}

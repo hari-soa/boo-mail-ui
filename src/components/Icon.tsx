@@ -14,6 +14,13 @@ const paths = {
   close: "M6 6l12 12 M18 6L6 18",
   plus: "M12 5v14 M5 12h14",
   mail: "M3 6h18v12H3z M3 7l9 7 9-7",
+  mailOpen: "M3 10l9-6 9 6v10H3z M3 10l9 6 9-6",
+  undo: "M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3",
+  tag: "M3 12V4h8l10 10-8 8z M7.5 8.5v.01",
+  reply: "M9 14L4 9l5-5 M4 9h9a7 7 0 0 1 7 7v2",
+  forward: "M15 14l5-5-5-5 M20 9h-9a7 7 0 0 0-7 7v2",
+  check: "M5 12l5 5 9-10",
+  select: "M4 4h16v16H4z M8 12l3 3 5-6",
 };
 
 export type IconName = keyof typeof paths;

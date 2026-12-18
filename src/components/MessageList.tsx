@@ -1,7 +1,9 @@
 import { formatDate } from "../format";
 import type { Label, Message, View } from "../types";
+import { swipeActions, type RowAction } from "../rowActions";
 import { Icon } from "./Icon";
 import { LabelChip } from "./LabelChip";
+import { SwipeRow } from "./SwipeRow";
 
 const emptyTitles: Record<View, string> = {
   inbox: "Nothing but stars here",
@@ -25,11 +27,13 @@ interface Props {
   labels: Label[];
   onOpen: (message: Message) => void;
   onStar: (message: Message) => void;
+  onAct: (message: Message, action: RowAction) => Promise<unknown> | void;
+  onMenu: (message: Message) => void;
   selected: string[];
   onSelect: (ids: string[]) => void;
 }
 
-export const MessageList = ({ view, messages, labels, onOpen, onStar, selected, onSelect }: Props) => {
+export const MessageList = ({ view, messages, labels, onOpen, onStar, onAct, onMenu, selected, onSelect }: Props) => {
   if (!messages.length) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-muted">
@@ -47,7 +51,13 @@ export const MessageList = ({ view, messages, labels, onOpen, onStar, selected, 
         const outgoing = message.folder === "sent" || message.folder === "drafts";
         const who = outgoing ? `To: ${message.to.join(", ") || "nobody yet"}` : message.from.replace(/\s*<.*>$/, "");
         return (
-          <li key={message.id} className={`flex items-center gap-2 pl-3 hover:bg-raised/70 ${unread ? "bg-raised/40" : ""}`}>
+          <SwipeRow
+            key={message.id}
+            {...swipeActions(message)}
+            onAct={(action) => onAct(message, action)}
+            onLongPress={() => onMenu(message)}
+            className={`pl-3 hover:bg-raised/70 ${unread ? "bg-raised/40" : ""}`}
+          >
             <input
               type="checkbox"
               aria-label={`Select ${message.subject || "(no subject)"}`}
@@ -90,7 +100,7 @@ export const MessageList = ({ view, messages, labels, onOpen, onStar, selected, 
                 {formatDate(message.date)}
               </time>
             </button>
-          </li>
+          </SwipeRow>
         );
       })}
     </ul>
