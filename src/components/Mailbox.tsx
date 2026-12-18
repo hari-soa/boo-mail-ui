@@ -12,6 +12,7 @@ import { MessageView } from "./MessageView";
 import { Sidebar } from "./Sidebar";
 
 const emptyPage: Page = { items: [], total: 0, page: 1, pageSize: 50 };
+const noCounts: Counts = { inbox: 0, starred: 0, sent: 0, drafts: 0, archive: 0, spam: 0, trash: 0, all: 0 };
 
 export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => void }) => {
   const [view, setView] = useState<View>("inbox");
@@ -20,7 +21,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [query, setQuery] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
   const [page, setPage] = useState<Page>(emptyPage);
-  const [counts, setCounts] = useState<Counts>({ inbox: 0, drafts: 0, spam: 0 });
+  const [counts, setCounts] = useState<Counts>(noCounts);
   const [labels, setLabels] = useState<Label[]>([]);
   const [open, setOpen] = useState<Message>();
   const [draft, setDraft] = useState<Draft>();

@@ -39,11 +39,7 @@ export interface LabelInput {
   parentId: string | null;
 }
 
-export interface Counts {
-  inbox: number;
-  drafts: number;
-  spam: number;
-}
+export type Counts = Record<View, number>;
 
 export interface Page {
   items: Message[];

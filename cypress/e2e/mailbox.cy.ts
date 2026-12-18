@@ -16,7 +16,7 @@ const message = {
 
 const stubMailbox = () => {
   cy.intercept("GET", "/api/messages?*", { items: [message], total: 1, page: 1, pageSize: 50 });
-  cy.intercept("GET", "/api/messages/counts", { inbox: 1, drafts: 0, spam: 0 });
+  cy.intercept("GET", "/api/messages/counts", { inbox: 1, starred: 0, sent: 0, drafts: 0, archive: 0, spam: 0, trash: 0, all: 1 });
   cy.intercept("GET", "/api/labels", []);
   cy.intercept("GET", "/api/push", { publicKey: null });
   cy.intercept("PATCH", "/api/messages/*", { ...message, isRead: true }).as("patch");

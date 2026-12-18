@@ -19,6 +19,21 @@ interface State {
   refusePatch?: boolean;
 }
 
+const counts = (state: State) => {
+  const count = (folder: Folder) => state.messages.filter((message) => message.folder === folder).length;
+  const live = state.messages.filter((message) => !["trash", "spam"].includes(message.folder));
+  return {
+    inbox: state.messages.filter((message) => message.folder === "inbox" && !message.isRead).length,
+    starred: live.filter((message) => message.isStarred).length,
+    sent: count("sent"),
+    drafts: count("drafts"),
+    archive: count("archive"),
+    spam: 0,
+    trash: count("trash"),
+    all: live.length,
+  };
+};
+
 const fakeServer = (state: State) =>
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(String(input), "http://boomail.test");
@@ -32,7 +47,7 @@ const fakeServer = (state: State) =>
     if (path === "/api/labels") return respond([]);
     if (path === "/api/push") return respond({ publicKey: null });
     if (path === "/api/sync") return respond(state.synced);
-    if (path === "/api/messages/counts") return respond({ inbox: 0, drafts: 0, spam: 0 });
+    if (path === "/api/messages/counts") return respond(counts(state));
     if (path === "/api/trash") {
       const deleted = state.messages.filter((message) => message.folder === "trash").length;
       state.messages = state.messages.filter((message) => message.folder !== "trash");
@@ -84,6 +99,16 @@ describe("mailbox", () => {
     expect(within(list).getByText("Ada")).toBeInTheDocument();
     await user.click(within(list).getByRole("button", { name: "Remove star" }));
     expect(await screen.findByText("No starred messages yet")).toBeInTheDocument();
+  });
+
+  it("shows a counter on every folder of the sidebar", async () => {
+    state.messages[0]!.isStarred = true;
+    state.messages[1]!.isRead = false;
+    render(<App />);
+    const nav = within(await screen.findByRole("navigation", { name: "Folders" }));
+    expect(await nav.findByLabelText("1 unread")).toBeInTheDocument();
+    expect(nav.getByLabelText("1 messages")).toBeInTheDocument();
+    expect(nav.getByLabelText("2 messages")).toBeInTheDocument();
   });
 
   it("explains an empty Starred view and shows the star state from the server", async () => {

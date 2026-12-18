@@ -32,7 +32,7 @@ const mockApi = (authenticated: boolean) =>
         ? respond({ error: "Invalid code" }, 401)
         : respond({ authenticated: false, totpRequired: true, codeRequired: true });
     }
-    if (url === "/api/messages/counts") return respond({ inbox: 1, drafts: 0, spam: 0 });
+    if (url === "/api/messages/counts") return respond({ inbox: 1, starred: 0, sent: 0, drafts: 0, archive: 0, spam: 0, trash: 0, all: 1 });
     if (url === "/api/labels") return respond([]);
     if (url === "/api/push") return respond({ publicKey: null });
     if (url.startsWith("/api/messages/")) return respond({ ...message, isRead: true });
