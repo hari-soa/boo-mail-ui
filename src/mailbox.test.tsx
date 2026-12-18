@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -133,6 +133,39 @@ describe("mailbox", () => {
     await userEvent.click(screen.getByRole("button", { name: "Load older messages" }));
     expect(await within(await screen.findByRole("list", { name: "Messages" })).findByText("Mail 59")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load older messages" })).toBeNull();
+  });
+
+  it("goes back like a phone: back button, Escape and the left edge swipe close the top layer", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    const reading = () => screen.queryByRole("button", { name: "Back" });
+    const swipe = (from: number, to: number) => {
+      fireEvent.touchStart(window, { touches: [{ clientX: from, clientY: 300 }] });
+      fireEvent.touchEnd(window, { changedTouches: [{ clientX: to, clientY: 310 }] });
+    };
+    await user.click(await screen.findByText("Ada"));
+    expect(reading()).toBeInTheDocument();
+    window.history.back();
+    await waitFor(() => expect(reading()).toBeNull());
+    await user.click(await screen.findByText("Ada"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(reading()).toBeNull());
+    await user.click(screen.getByText("Bob"));
+    swipe(200, 320);
+    expect(reading()).toBeInTheDocument();
+    swipe(10, 140);
+    await waitFor(() => expect(reading()).toBeNull());
+  });
+
+  it("closes the sidebar when you touch outside of it", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Menu" }));
+    await user.click(screen.getByRole("button", { name: "Close menu" }));
+    expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull());
   });
 
   it("explains an empty Starred view and shows the star state from the server", async () => {

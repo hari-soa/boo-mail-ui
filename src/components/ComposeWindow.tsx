@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type RefObject } from "react";
 import { api } from "../api";
 import { toCompose, type Draft } from "../format";
 import { Icon } from "./Icon";
@@ -7,9 +7,10 @@ interface Props {
   initial: Draft;
   onClose: () => void;
   onDone: (notice: string) => void;
+  closeRef?: RefObject<(() => boolean) | undefined>;
 }
 
-export const ComposeWindow = ({ initial, onClose, onDone }: Props) => {
+export const ComposeWindow = ({ initial, onClose, onDone, closeRef }: Props) => {
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,9 +33,19 @@ export const ComposeWindow = ({ initial, onClose, onDone }: Props) => {
     void save(false);
   };
 
-  const close = () => {
-    if (JSON.stringify(draft) === JSON.stringify(initial) || window.confirm("Discard your changes?")) onClose();
+  const close = (): boolean => {
+    const leave = JSON.stringify(draft) === JSON.stringify(initial) || window.confirm("Discard your changes?");
+    if (leave) onClose();
+    return leave;
   };
+
+  useEffect(() => {
+    if (!closeRef) return;
+    closeRef.current = close;
+    return () => {
+      closeRef.current = undefined;
+    };
+  });
 
   const field = (name: "to" | "cc" | "subject", label: string) => (
     <input

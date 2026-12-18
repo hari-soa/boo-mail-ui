@@ -4,6 +4,8 @@ import { branchIds } from "../labels";
 import { BulkBar, type BulkAction } from "./BulkBar";
 import { emptyDraft, forward, fromMessage, replyTo, type Draft } from "../format";
 import { syncPush } from "../push";
+import { useBackLayers } from "../useBackLayers";
+import { useEdgeSwipe } from "../useEdgeSwipe";
 import type { Counts, Label, Message, Page, View } from "../types";
 import { ComposeWindow } from "./ComposeWindow";
 import { Icon } from "./Icon";
@@ -60,6 +62,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
+  const closeCompose = useRef<() => boolean>(undefined);
 
   const report = useCallback((cause: unknown) => {
     setFailed(true);
@@ -224,6 +227,15 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       setOpen((current) => updated.find((message) => message.id === current?.id) ?? current);
     });
 
+  const goBack = useBackLayers(
+    [Boolean(open), menu, Boolean(draft)],
+    [() => setOpen(undefined), () => setMenu(false), () => closeCompose.current?.() ?? setDraft(undefined)],
+  );
+
+  useEdgeSwipe(() => {
+    if (!goBack() && (view !== "inbox" || label)) select("inbox");
+  });
+
   const hasMore = page.items.length < page.total;
 
   const loadMore = useCallback(() => {
@@ -233,7 +245,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   }, [loadingMore]);
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col pb-[env(safe-area-inset-bottom)]">
       <header className="flex items-center gap-2 border-b border-line bg-panel/70 px-3 py-2 md:gap-4 md:px-5">
         <button aria-label="Menu" className="p-2 md:hidden" onClick={() => setMenu(!menu)}>
           <Icon name="menu" />
@@ -262,6 +274,13 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
         </button>
       </header>
       <div className="relative flex min-h-0 flex-1">
+        {menu && (
+          <button
+            aria-label="Close menu"
+            className="fixed inset-0 z-10 bg-black/60 backdrop-blur-[1px] md:hidden"
+            onClick={() => setMenu(false)}
+          />
+        )}
         <aside
           className={`${menu ? "block" : "hidden"} absolute inset-y-0 left-0 z-20 w-60 border-r border-line bg-night md:static md:block md:border-0 md:bg-transparent`}
         >
@@ -354,6 +373,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
         <ComposeWindow
           key={draft.id ?? draft.subject}
           initial={draft}
+          closeRef={closeCompose}
           onClose={() => setDraft(undefined)}
           onDone={(message) => {
             setDraft(undefined);
