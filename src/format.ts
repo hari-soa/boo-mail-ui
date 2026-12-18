@@ -3,13 +3,19 @@ import type { Color, Compose, Message } from "./types";
 export const colorClasses: Record<Color, string> = {
   midnight: "bg-midnight",
   army: "bg-army",
-  burgundy: "bg-burgundy",
-  plum: "bg-plum",
   teal: "bg-teal-deep",
   rust: "bg-rust",
   ochre: "bg-ochre",
   slate: "bg-slate-deep",
+  indigo: "bg-indigo-deep",
+  white: "bg-label-white",
+  blue: "bg-label-blue",
+  orange: "bg-label-orange",
+  green: "bg-label-green",
+  graphite: "bg-graphite",
 };
+
+export const colorText = (color: Color): string => (color === "white" ? "text-night" : "text-white");
 
 export const formatDate = (iso: string, now = new Date()): string => {
   const date = new Date(iso);

@@ -10,12 +10,17 @@
   --color-muted: #8b93a7;
   --color-midnight: #1b2a57;
   --color-army: #38472a;
-  --color-burgundy: #4d1b2b;
-  --color-plum: #3b2150;
+  --color-danger: #4d1b2b;
   --color-teal-deep: #10403f;
   --color-rust: #5a2a17;
   --color-ochre: #4d3f14;
   --color-slate-deep: #2b3444;
+  --color-indigo-deep: #312e81;
+  --color-label-white: #e7eaf2;
+  --color-label-blue: #1f55b3;
+  --color-label-orange: #b8601f;
+  --color-label-green: #1d7a50;
+  --color-graphite: #14171d;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
 
   @keyframes twinkle {

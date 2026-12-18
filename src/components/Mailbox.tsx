@@ -363,7 +363,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       )}
       <p
         role={failed ? "alert" : "status"}
-        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-burgundy text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
+        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-danger text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
       >
         {notice}
       </p>

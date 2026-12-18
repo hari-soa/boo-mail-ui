@@ -1,6 +1,18 @@
 export type Folder = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
 export type View = Folder | "starred" | "all";
-export type Color = "midnight" | "army" | "burgundy" | "plum" | "teal" | "rust" | "ochre" | "slate";
+export type Color =
+  | "midnight"
+  | "army"
+  | "teal"
+  | "rust"
+  | "ochre"
+  | "slate"
+  | "indigo"
+  | "white"
+  | "blue"
+  | "orange"
+  | "green"
+  | "graphite";
 
 export interface Session {
   authenticated: boolean;
