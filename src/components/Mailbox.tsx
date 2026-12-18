@@ -2,8 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { api } from "../api";
 import { branchIds } from "../labels";
 import { BulkBar, type BulkAction } from "./BulkBar";
+import { ActionSheet } from "./ActionSheet";
+import type { RowAction } from "../rowActions";
 import { emptyDraft, forward, fromMessage, replyTo, type Draft } from "../format";
 import { syncPush } from "../push";
+import { useBackLayers } from "../useBackLayers";
+import { useEdgeSwipe } from "../useEdgeSwipe";
+import { usePullToRefresh } from "../usePullToRefresh";
 import type { Counts, Label, Message, Page, View } from "../types";
 import { ComposeWindow } from "./ComposeWindow";
 import { Icon } from "./Icon";
@@ -52,6 +57,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [labels, setLabels] = useState<Label[]>([]);
   const [open, setOpen] = useState<Message>();
   const [draft, setDraft] = useState<Draft>();
+  const [sheet, setSheet] = useState<Message>();
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -60,6 +66,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
+  const scroller = useRef<HTMLElement>(null);
+  const closeCompose = useRef<() => boolean>(undefined);
 
   const report = useCallback((cause: unknown) => {
     setFailed(true);
@@ -197,20 +205,48 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   const chosen = page.items.filter((message) => selected.includes(message.id));
 
+  const runOn = (message: Message, action: RowAction): Promise<unknown> | undefined => {
+    const { id } = message;
+    switch (action) {
+      case "delete":
+        return api.remove(id);
+      case "restore":
+        return api.restore(id);
+      case "archive":
+        return message.folder === "drafts" ? undefined : api.patch(id, { folder: "archive" });
+      case "spam":
+        return message.folder === "drafts" ? undefined : api.patch(id, { folder: "spam" });
+      case "inbox":
+        return api.patch(id, { folder: "inbox" });
+      case "read":
+        return api.patch(id, { isRead: true });
+      case "unread":
+        return api.patch(id, { isRead: false });
+      case "star":
+        return api.patch(id, { isStarred: true });
+      case "unstar":
+        return api.patch(id, { isStarred: false });
+      case "select":
+        return undefined;
+    }
+  };
+
   const bulk = (action: BulkAction) =>
     attempt(async () => {
-      await Promise.all(
-        chosen.map((message) => {
-          if (action === "delete") return api.remove(message.id);
-          if (action === "restore") return api.restore(message.id);
-          if (action === "archive") {
-            return message.folder === "drafts" ? undefined : api.patch(message.id, { folder: "archive" });
-          }
-          return api.patch(message.id, { isRead: action === "read" });
-        }),
-      );
+      await Promise.all(chosen.map((message) => runOn(message, action)));
       setSelected([]);
     });
+
+  const rowAction = (message: Message, action: RowAction) => {
+    setSheet(undefined);
+    if (action === "select") {
+      setSelected((current) => (current.includes(message.id) ? current : [...current, message.id]));
+      return;
+    }
+    return attempt(async () => {
+      await runOn(message, action);
+    });
+  };
 
   const setLabelOn = (message: Message, id: string, add: boolean) => {
     const others = message.labelIds.filter((value) => value !== id);
@@ -224,6 +260,22 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       setOpen((current) => updated.find((message) => message.id === current?.id) ?? current);
     });
 
+  const { pull, ready } = usePullToRefresh(scroller, () => void refresh(), !open && !refreshing);
+
+  const goBack = useBackLayers(
+    [Boolean(open), menu, Boolean(sheet), Boolean(draft)],
+    [
+      () => setOpen(undefined),
+      () => setMenu(false),
+      () => setSheet(undefined),
+      () => closeCompose.current?.() ?? setDraft(undefined),
+    ],
+  );
+
+  useEdgeSwipe(() => {
+    if (!goBack() && (view !== "inbox" || label)) select("inbox");
+  });
+
   const hasMore = page.items.length < page.total;
 
   const loadMore = useCallback(() => {
@@ -233,7 +285,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   }, [loadingMore]);
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col pb-[env(safe-area-inset-bottom)]">
       <header className="flex items-center gap-2 border-b border-line bg-panel/70 px-3 py-2 md:gap-4 md:px-5">
         <button aria-label="Menu" className="p-2 md:hidden" onClick={() => setMenu(!menu)}>
           <Icon name="menu" />
@@ -262,6 +314,13 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
         </button>
       </header>
       <div className="relative flex min-h-0 flex-1">
+        {menu && (
+          <button
+            aria-label="Close menu"
+            className="fixed inset-0 z-10 bg-black/60 backdrop-blur-[1px] md:hidden"
+            onClick={() => setMenu(false)}
+          />
+        )}
         <aside
           className={`${menu ? "block" : "hidden"} absolute inset-y-0 left-0 z-20 w-60 border-r border-line bg-night md:static md:block md:border-0 md:bg-transparent`}
         >
@@ -288,7 +347,17 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             }}
           />
         </aside>
-        <main className="min-w-0 flex-1 overflow-y-auto border-line bg-panel/60 md:mr-3 md:mb-3 md:rounded-2xl md:border">
+        <main
+          ref={scroller}
+          className="relative min-w-0 flex-1 overflow-y-auto border-line bg-panel/60 md:mr-3 md:mb-3 md:rounded-2xl md:border"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none flex items-end justify-center overflow-hidden text-xs text-muted transition-[height] duration-150"
+            style={{ height: refreshing ? 44 : pull }}
+          >
+            <span className="pb-2">{refreshing ? <Spinner /> : ready ? "Release to refresh" : pull > 8 ? "Pull to refresh" : ""}</span>
+          </div>
           {open ? (
             <MessageView
               message={open}
@@ -343,6 +412,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   onSelect={setSelected}
                   onOpen={openMessage}
                   onStar={(message) => void toggleStar(message)}
+                onAct={rowAction}
+                onMenu={setSheet}
                 />
               )}
               {hasMore && <LoadMore busy={loadingMore} onLoad={loadMore} />}
@@ -350,10 +421,12 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           )}
         </main>
       </div>
+      {sheet && <ActionSheet message={sheet} onPick={(action) => void rowAction(sheet, action)} onClose={() => setSheet(undefined)} />}
       {draft && (
         <ComposeWindow
           key={draft.id ?? draft.subject}
           initial={draft}
+          closeRef={closeCompose}
           onClose={() => setDraft(undefined)}
           onDone={(message) => {
             setDraft(undefined);

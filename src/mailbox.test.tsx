@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -133,6 +133,91 @@ describe("mailbox", () => {
     await userEvent.click(screen.getByRole("button", { name: "Load older messages" }));
     expect(await within(await screen.findByRole("list", { name: "Messages" })).findByText("Mail 59")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load older messages" })).toBeNull();
+  });
+
+  it("goes back like a phone: back button, Escape and the left edge swipe close the top layer", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    const reading = () => screen.queryByRole("button", { name: "Back" });
+    const swipe = (from: number, to: number) => {
+      fireEvent.touchStart(window, { touches: [{ clientX: from, clientY: 300 }] });
+      fireEvent.touchEnd(window, { changedTouches: [{ clientX: to, clientY: 310 }] });
+    };
+    await user.click(await screen.findByText("Ada"));
+    expect(reading()).toBeInTheDocument();
+    window.history.back();
+    await waitFor(() => expect(reading()).toBeNull());
+    await user.click(await screen.findByText("Ada"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(reading()).toBeNull());
+    await user.click(screen.getByText("Bob"));
+    swipe(200, 320);
+    expect(reading()).toBeInTheDocument();
+    swipe(10, 140);
+    await waitFor(() => expect(reading()).toBeNull());
+  });
+
+  it("closes the sidebar when you touch outside of it", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Menu" }));
+    await user.click(screen.getByRole("button", { name: "Close menu" }));
+    expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull());
+  });
+
+  it("refreshes when you pull the list down, but not for a short pull", async () => {
+    render(<App />);
+    await screen.findByText("Ada");
+    const list = screen.getByRole("main");
+    fireEvent.touchStart(list, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(list, { touches: [{ clientY: 140 }] });
+    fireEvent.touchEnd(list);
+    expect(screen.queryByText("You are up to date")).toBeNull();
+    fireEvent.touchStart(list, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(list, { touches: [{ clientY: 320 }] });
+    fireEvent.touchEnd(list);
+    expect(await screen.findByText("You are up to date")).toBeInTheDocument();
+  });
+
+  it("archives with a swipe right, deletes with a swipe left and ignores a short swipe", async () => {
+    render(<App />);
+    const row = async (name: string) => (await screen.findByText(name)).closest("li") as HTMLElement;
+    const drag = (target: HTMLElement, from: number, to: number) => {
+      fireEvent.touchStart(target, { touches: [{ clientX: from, clientY: 80 }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: to, clientY: 84 }] });
+      fireEvent.touchEnd(target);
+    };
+    drag(await row("Ada"), 100, 150);
+    expect(state.messages[0]!.folder).toBe("inbox");
+    drag(await row("Ada"), 100, 260);
+    await waitFor(() => expect(state.messages[0]!.folder).toBe("archive"));
+    drag(await row("Bob"), 260, 100);
+    await waitFor(() => expect(state.messages[1]!.folder).toBe("trash"));
+    expect(await screen.findByText("Nothing but stars here")).toBeInTheDocument();
+  });
+
+  it("opens an action menu on a long press or a right click", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    const ada = (await screen.findByText("Ada")).closest("li") as HTMLElement;
+    fireEvent.touchStart(ada, { touches: [{ clientX: 120, clientY: 80 }] });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const menu = await screen.findByRole("dialog", { name: "Message actions" });
+    expect(within(menu).getByRole("button", { name: "Mark as unread" })).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: "Archive" })).toBeInTheDocument();
+    await user.click(within(menu).getByRole("button", { name: "Mark as unread" }));
+    expect(state.messages[0]!.isRead).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "Message actions" })).toBeNull();
+    fireEvent.contextMenu((await screen.findByText("Bob")).closest("li") as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "Star" }));
+    expect(state.messages[1]!.isStarred).toBe(true);
+    fireEvent.contextMenu((await screen.findByText("Ada")).closest("li") as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    expect(await screen.findByText("1 selected")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Message actions" })).toBeNull();
   });
 
   it("explains an empty Starred view and shows the star state from the server", async () => {

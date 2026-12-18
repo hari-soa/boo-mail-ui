@@ -1,6 +1,7 @@
 import { labelTree } from "../labels";
 import { linkify } from "../linkify";
 import type { Folder, Label, Message } from "../types";
+import { ActionButton } from "./ActionButton";
 import { Icon } from "./Icon";
 import { LabelChip } from "./LabelChip";
 import { LabelMenu } from "./LabelMenu";
@@ -27,30 +28,26 @@ export const MessageView = (props: Props) => {
   return (
     <article className="p-4 md:p-8">
       <div className="mb-6 flex flex-wrap gap-2">
-        <button className="ghost flex items-center gap-2" onClick={props.onBack}>
-          <Icon name="back" />
-          Back
-        </button>
+        <ActionButton icon="back" label="Back" onClick={props.onBack} />
         {restorable ? (
-          <button className="ghost" onClick={message.folder === "trash" ? props.onRestore : () => props.onMove("inbox")}>
-            Restore
-          </button>
+          <ActionButton
+            icon="undo"
+            label="Restore"
+            onClick={message.folder === "trash" ? props.onRestore : () => props.onMove("inbox")}
+          />
         ) : (
           <>
-            <button className="ghost" onClick={() => props.onMove("archive")}>
-              Archive
-            </button>
-            <button className="ghost" onClick={() => props.onMove("spam")}>
-              Report spam
-            </button>
+            <ActionButton icon="archive" label="Archive" onClick={() => props.onMove("archive")} />
+            <ActionButton icon="spam" label="Report spam" onClick={() => props.onMove("spam")} />
           </>
         )}
-        <button className="ghost" onClick={props.onDelete}>
-          {message.folder === "trash" ? "Delete forever" : "Delete"}
-        </button>
-        <button className="ghost" onClick={props.onUnread}>
-          Mark unread
-        </button>
+        <ActionButton
+          icon="trash"
+          label={message.folder === "trash" ? "Delete forever" : "Delete"}
+          tone="danger"
+          onClick={props.onDelete}
+        />
+        <ActionButton icon="mail" label="Mark unread" onClick={props.onUnread} />
         <LabelMenu
           labels={labels}
           applied={[message.labelIds]}

@@ -1,4 +1,5 @@
 import type { Label, Message, View } from "../types";
+import { ActionButton } from "./ActionButton";
 import { LabelMenu } from "./LabelMenu";
 
 export type BulkAction = "archive" | "delete" | "read" | "unread" | "restore";
@@ -29,23 +30,18 @@ export const BulkBar = ({ view, messages, selected, labels, onSelect, onAction, 
       <>
         <span className="px-2 text-xs text-muted">{selected.length} selected</span>
         {view === "trash" ? (
-          <button className="ghost" onClick={() => onAction("restore")}>
-            Restore
-          </button>
+          <ActionButton icon="undo" label="Restore" onClick={() => onAction("restore")} />
         ) : (
-          <button className="ghost" onClick={() => onAction("archive")}>
-            Archive
-          </button>
+          <ActionButton icon="archive" label="Archive" onClick={() => onAction("archive")} />
         )}
-        <button className="ghost" onClick={() => onAction("delete")}>
-          {view === "trash" ? "Delete forever" : "Delete"}
-        </button>
-        <button className="ghost" onClick={() => onAction("read")}>
-          Mark read
-        </button>
-        <button className="ghost" onClick={() => onAction("unread")}>
-          Mark unread
-        </button>
+        <ActionButton
+          icon="trash"
+          label={view === "trash" ? "Delete forever" : "Delete"}
+          tone="danger"
+          onClick={() => onAction("delete")}
+        />
+        <ActionButton icon="mailOpen" label="Mark read" onClick={() => onAction("read")} />
+        <ActionButton icon="mail" label="Mark unread" onClick={() => onAction("unread")} />
         <LabelMenu
           labels={labels}
           applied={selected.map((message) => message.labelIds)}
