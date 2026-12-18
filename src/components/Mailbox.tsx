@@ -278,6 +278,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             }}
             onCreateLabel={(input) => attempt(() => api.createLabel(input))}
             onUpdateLabel={(id, input) => attempt(() => api.updateLabel(id, input))}
+            onRulesChange={() => void reload()}
             onDeleteLabel={(entry) => {
               const branch = branchIds(labels, entry.id);
               const nested = branch.length > 1 ? ` and its ${branch.length - 1} sublabel(s)` : "";

@@ -36,7 +36,16 @@ export interface Message {
   date: string;
 }
 
+export interface Rule {
+  id: string;
+  kind: "sender" | "keyword";
+  pattern: string;
+  builtin: boolean;
+}
+
 export interface Label {
+  system: boolean;
+  rules: Rule[];
   id: string;
   name: string;
   color: Color;

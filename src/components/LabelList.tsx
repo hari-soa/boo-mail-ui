@@ -9,6 +9,7 @@ export interface LabelActions {
   onCreateLabel: (input: LabelInput) => Promise<void>;
   onUpdateLabel: (id: string, input: LabelInput & { visible: boolean }) => Promise<void>;
   onDeleteLabel: (label: Label) => void;
+  onRulesChange: () => void;
 }
 
 interface Props extends LabelActions {
@@ -70,6 +71,7 @@ export const LabelList = ({ labels, active, itemClass, onSelect, ...actions }: P
                   setEditing(undefined);
                 }}
                 onDelete={() => actions.onDeleteLabel(label)}
+                onRulesChange={actions.onRulesChange}
               />
             )}
           </div>
