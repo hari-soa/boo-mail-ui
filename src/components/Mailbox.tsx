@@ -145,6 +145,14 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     return attempt(() => api.patch(message.id, { isStarred }));
   };
 
+  const emptyTrash = () => {
+    if (!window.confirm("Delete every message in the trash forever? This cannot be undone.")) return;
+    void attempt(async () => {
+      const { deleted } = await api.emptyTrash();
+      inform(`${deleted} message(s) deleted forever`);
+    });
+  };
+
   const chosen = page.items.filter((message) => selected.includes(message.id));
 
   const bulk = (action: BulkAction) =>
@@ -152,6 +160,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       await Promise.all(
         chosen.map((message) => {
           if (action === "delete") return api.remove(message.id);
+          if (action === "restore") return api.restore(message.id);
           if (action === "archive") {
             return message.folder === "drafts" ? undefined : api.patch(message.id, { folder: "archive" });
           }
@@ -239,6 +248,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
               onReply={() => setDraft(replyTo(open))}
               onForward={() => setDraft(forward(open))}
               onMove={(folder) => void leave(() => api.patch(open.id, { folder }))}
+              onRestore={() => void leave(() => api.restore(open.id))}
               onDelete={() => void leave(() => api.remove(open.id))}
               onStar={() => void toggleStar(open)}
               onUnread={() => void leave(() => api.patch(open.id, { isRead: false }))}
@@ -253,6 +263,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             <>
               {page.items.length > 0 && (
                 <BulkBar
+                  view={view}
                   messages={page.items}
                   selected={chosen}
                   labels={labels}
@@ -263,6 +274,14 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   }
                   onCreateLabel={(name) => void createAndApply(name, chosen)}
                 />
+              )}
+              {view === "trash" && page.items.length > 0 && (
+                <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-xs text-muted">
+                  <span>Restore a message to put it back where it was. Delete forever cannot be undone.</span>
+                  <button className="ghost shrink-0" onClick={emptyTrash}>
+                    Empty trash
+                  </button>
+                </div>
               )}
               <MessageList
                 view={view}

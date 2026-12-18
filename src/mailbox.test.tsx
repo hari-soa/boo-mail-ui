@@ -85,11 +85,13 @@ describe("mailbox", () => {
     await user.click(within(list).getByRole("button", { name: "Remove star" }));
     expect(await screen.findByText("No starred messages yet")).toBeInTheDocument();
   });
+
   it("explains an empty Starred view and shows the star state from the server", async () => {
     render(<App />);
     await userEvent.click(await folder(/Starred/));
     expect(await screen.findByText("Tap the star next to a message to find it here.")).toBeInTheDocument();
   });
+
   it("tells what the refresh found", async () => {
     render(<App />);
     const user = userEvent.setup();
@@ -102,6 +104,7 @@ describe("mailbox", () => {
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(await screen.findByText("Mail sync is not set up on the server")).toBeInTheDocument();
   });
+
   it("shows a failed star as an alert and keeps the real state", async () => {
     render(<App />);
     const user = userEvent.setup();
@@ -109,5 +112,21 @@ describe("mailbox", () => {
     await user.click((await screen.findAllByRole("button", { name: "Add star" }))[0] as HTMLElement);
     expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden origin");
     expect(screen.queryByRole("button", { name: "Remove star" })).toBeNull();
+  });
+
+  it("restores trashed messages and empties the trash", async () => {
+    state.messages[0]!.folder = "trash";
+    state.messages[1]!.folder = "trash";
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await folder(/Trash/));
+    await user.click(await screen.findByRole("checkbox", { name: "Select First" }));
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    expect(state.messages[0]!.folder).toBe("archive");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(await screen.findByRole("button", { name: "Empty trash" }));
+    expect(await screen.findByText("1 message(s) deleted forever")).toBeInTheDocument();
+    expect(state.messages).toHaveLength(1);
+    expect(await screen.findByText("The trash is empty")).toBeInTheDocument();
   });
 });
