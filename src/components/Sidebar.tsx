@@ -2,6 +2,10 @@ import type { Counts, Label, View } from "../types";
 import { Icon, type IconName } from "./Icon";
 import { LabelList, type LabelActions } from "./LabelList";
 
+const unreadViews: View[] = ["inbox", "spam"];
+
+const shown = (count: number): string => (count > 999 ? "999+" : String(count));
+
 const folders: { view: View; name: string; icon: IconName }[] = [
   { view: "inbox", name: "Inbox", icon: "inbox" },
   { view: "starred", name: "Starred", icon: "star" },
@@ -36,7 +40,8 @@ export const Sidebar = ({ view, label, counts, labels, onCompose, onSelect, onSi
         Compose
       </button>
       {folders.map((folder) => {
-        const count = counts[folder.view as keyof Counts];
+        const count = counts[folder.view];
+        const unread = unreadViews.includes(folder.view);
         return (
           <button
             key={folder.view}
@@ -46,7 +51,14 @@ export const Sidebar = ({ view, label, counts, labels, onCompose, onSelect, onSi
           >
             <Icon name={folder.icon} />
             <span className="flex-1 text-left">{folder.name}</span>
-            {count ? <span className="text-xs font-semibold text-white">{count}</span> : null}
+            {count > 0 && (
+              <span
+                aria-label={`${count} ${unread ? "unread" : "messages"}`}
+                className={`text-xs tabular-nums ${unread ? "font-bold text-white" : "text-muted"}`}
+              >
+                {shown(count)}
+              </span>
+            )}
           </button>
         );
       })}

@@ -93,7 +93,7 @@ export const Login = ({ onLogin }: { onLogin: (session: Session) => void }) => {
           </p>
         )}
         <button className="primary w-full" disabled={busy}>
-          {verifying ? "Verify" : "Sign in"}
+          {busy ? (verifying ? "Verifying…" : "Signing in…") : verifying ? "Verify" : "Sign in"}
         </button>
         {verifying && (
           <button type="button" className="ghost w-full" onClick={restart}>

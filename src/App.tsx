@@ -39,7 +39,12 @@ export const App = () => {
   return (
     <>
       <Stars />
-      {offline ? (
+      {!session && !offline ? (
+        <main className="flex min-h-dvh flex-col items-center justify-center gap-4" aria-busy="true">
+          <img src="/icons/icon-192.png" alt="" className="h-20 w-20 animate-pulse mix-blend-screen" />
+          <p className="font-display text-2xl tracking-wide text-muted">BooMail</p>
+        </main>
+      ) : offline ? (
         <main className="flex min-h-dvh flex-col items-center justify-center gap-4">
           <p className="font-display text-2xl">BooMail cannot reach its server</p>
           <button className="ghost" onClick={load}>

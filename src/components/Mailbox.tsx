@@ -10,8 +10,36 @@ import { Icon } from "./Icon";
 import { MessageList } from "./MessageList";
 import { MessageView } from "./MessageView";
 import { Sidebar } from "./Sidebar";
+import { MessageSkeleton, Spinner } from "./Skeleton";
+
+const LoadMore = ({ busy, onLoad }: { busy: boolean; onLoad: () => void }) => {
+  const anchor = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = anchor.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => entries[0]?.isIntersecting && onLoad(), {
+      rootMargin: "240px",
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [onLoad]);
+
+  return (
+    <div ref={anchor} className="flex justify-center p-5 text-sm text-muted">
+      {busy ? (
+        <Spinner />
+      ) : (
+        <button className="ghost" onClick={onLoad}>
+          Load older messages
+        </button>
+      )}
+    </div>
+  );
+};
 
 const emptyPage: Page = { items: [], total: 0, page: 1, pageSize: 50 };
+const noCounts: Counts = { inbox: 0, starred: 0, sent: 0, drafts: 0, archive: 0, spam: 0, trash: 0, all: 0 };
 
 export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => void }) => {
   const [view, setView] = useState<View>("inbox");
@@ -20,13 +48,15 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [query, setQuery] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
   const [page, setPage] = useState<Page>(emptyPage);
-  const [counts, setCounts] = useState<Counts>({ inbox: 0, drafts: 0, spam: 0 });
+  const [counts, setCounts] = useState<Counts>(noCounts);
   const [labels, setLabels] = useState<Label[]>([]);
   const [open, setOpen] = useState<Message>();
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
@@ -44,17 +74,27 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const reload = useCallback(async () => {
     const current = ++request.current;
     try {
-      const [nextPage, nextCounts, nextLabels] = await Promise.all([
-        api.messages({ view, label, search: query, page: pageNumber }),
+      const [pages, nextCounts, nextLabels] = await Promise.all([
+        Promise.all(
+          Array.from({ length: pageNumber }, (_, index) =>
+            api.messages({ view, label, search: query, page: index + 1 }),
+          ),
+        ),
         api.counts(),
         api.labels(),
       ]);
       if (current !== request.current) return;
-      setPage(nextPage);
+      const last = pages[pages.length - 1] as Page;
+      setPage({ ...last, items: pages.flatMap((entry) => entry.items) });
       setCounts(nextCounts);
       setLabels(nextLabels);
     } catch (cause) {
-      report(cause);
+      if (current === request.current) report(cause);
+    } finally {
+      if (current === request.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [view, label, query, pageNumber, report]);
 
@@ -88,6 +128,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     setLabel(nextLabel);
     setPageNumber(1);
     setPage(emptyPage);
+    setLoading(true);
     setOpen(undefined);
     setSelected([]);
     setSearch("");
@@ -114,6 +155,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     event.preventDefault();
     setPageNumber(1);
     setOpen(undefined);
+    setLoading(true);
     setQuery(search.trim());
   };
 
@@ -182,7 +224,13 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       setOpen((current) => updated.find((message) => message.id === current?.id) ?? current);
     });
 
-  const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
+  const hasMore = page.items.length < page.total;
+
+  const loadMore = useCallback(() => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    setPageNumber((current) => current + 1);
+  }, [loadingMore]);
 
   return (
     <div className="flex h-dvh flex-col">
@@ -283,26 +331,20 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   </button>
                 </div>
               )}
-              <MessageList
-                view={view}
-                messages={page.items}
-                labels={labels}
-                selected={selected}
-                onSelect={setSelected}
-                onOpen={openMessage}
-                onStar={(message) => void toggleStar(message)}
-              />
-              {pages > 1 && (
-                <div className="flex items-center justify-center gap-4 p-4 text-sm text-muted">
-                  <button className="ghost" disabled={pageNumber <= 1} onClick={() => setPageNumber(pageNumber - 1)}>
-                    Newer
-                  </button>
-                  {pageNumber} / {pages}
-                  <button className="ghost" disabled={pageNumber >= pages} onClick={() => setPageNumber(pageNumber + 1)}>
-                    Older
-                  </button>
-                </div>
+              {loading ? (
+                <MessageSkeleton />
+              ) : (
+                <MessageList
+                  view={view}
+                  messages={page.items}
+                  labels={labels}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onOpen={openMessage}
+                  onStar={(message) => void toggleStar(message)}
+                />
               )}
+              {hasMore && <LoadMore busy={loadingMore} onLoad={loadMore} />}
             </>
           )}
         </main>
