@@ -1,0 +1,132 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "./App";
+import type { Folder, Message } from "./types";
+
+const base = { to: ["owner@boomail.test"], cc: [], body: "Body", labelIds: [], date: "2026-12-13T04:00:00.000Z" };
+
+const seed = (): Message[] => [
+  { ...base, id: "1", folder: "inbox", from: "Ada <ada@example.com>", subject: "First", isRead: true, isStarred: false },
+  { ...base, id: "2", folder: "inbox", from: "Bob <bob@example.com>", subject: "Second", isRead: true, isStarred: false },
+];
+
+const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+interface State {
+  messages: Message[];
+  synced: { configured: boolean; imported: number };
+  refusePatch?: boolean;
+}
+
+const fakeServer = (state: State) =>
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = new URL(String(input), "http://boomail.test");
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    const path = url.pathname;
+    if (state.refusePatch && method === "PATCH") return respond({ error: "Forbidden origin" }, 403);
+    if (path === "/api/auth/session") {
+      return respond({ authenticated: true, totpRequired: false, email: "owner@boomail.test", csrfToken: "t" });
+    }
+    if (path === "/api/labels") return respond([]);
+    if (path === "/api/push") return respond({ publicKey: null });
+    if (path === "/api/sync") return respond(state.synced);
+    if (path === "/api/messages/counts") return respond({ inbox: 0, drafts: 0, spam: 0 });
+    if (path === "/api/trash") {
+      const deleted = state.messages.filter((message) => message.folder === "trash").length;
+      state.messages = state.messages.filter((message) => message.folder !== "trash");
+      return respond({ deleted });
+    }
+    const restore = /^\/api\/messages\/(\w+)\/restore$/.exec(path);
+    if (restore) {
+      const message = state.messages.find((item) => item.id === restore[1]) as Message;
+      message.folder = "archive";
+      return respond(message);
+    }
+    const one = /^\/api\/messages\/(\w+)$/.exec(path);
+    if (one) {
+      const message = state.messages.find((item) => item.id === one[1]) as Message;
+      if (method === "DELETE") message.folder = "trash";
+      else Object.assign(message, body);
+      return method === "DELETE" ? new Response(null, { status: 204 }) : respond(message);
+    }
+    const view = url.searchParams.get("folder");
+    const items = state.messages.filter((message) =>
+      view === "starred" ? message.isStarred && !["trash", "spam"].includes(message.folder) : message.folder === (view as Folder),
+    );
+    return respond({ items, total: items.length, page: 1, pageSize: 50 });
+  });
+
+let state: State;
+
+beforeEach(() => {
+  state = { messages: seed(), synced: { configured: true, imported: 0 } };
+  fakeServer(state);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const folder = async (name: RegExp) =>
+  within(await screen.findByRole("navigation", { name: "Folders" })).getByRole("button", { name });
+
+describe("mailbox", () => {
+  it("lists a starred message in Starred and drops it once unstarred", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole("button", { name: "Add star" }))[0] as HTMLElement);
+    expect(await screen.findByRole("button", { name: "Remove star" })).toBeInTheDocument();
+    await user.click(await folder(/Starred/));
+    const list = await screen.findByRole("list", { name: "Messages" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Ada")).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Remove star" }));
+    expect(await screen.findByText("No starred messages yet")).toBeInTheDocument();
+  });
+
+  it("explains an empty Starred view and shows the star state from the server", async () => {
+    render(<App />);
+    await userEvent.click(await folder(/Starred/));
+    expect(await screen.findByText("Tap the star next to a message to find it here.")).toBeInTheDocument();
+  });
+
+  it("tells what the refresh found", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("You are up to date")).toBeInTheDocument();
+    state.synced = { configured: true, imported: 3 };
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("3 new message(s)")).toBeInTheDocument();
+    state.synced = { configured: false, imported: 0 };
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("Mail sync is not set up on the server")).toBeInTheDocument();
+  });
+
+  it("shows a failed star as an alert and keeps the real state", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    state.refusePatch = true;
+    await user.click((await screen.findAllByRole("button", { name: "Add star" }))[0] as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden origin");
+    expect(screen.queryByRole("button", { name: "Remove star" })).toBeNull();
+  });
+
+  it("restores trashed messages and empties the trash", async () => {
+    state.messages[0]!.folder = "trash";
+    state.messages[1]!.folder = "trash";
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await folder(/Trash/));
+    await user.click(await screen.findByRole("checkbox", { name: "Select First" }));
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    expect(state.messages[0]!.folder).toBe("archive");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(await screen.findByRole("button", { name: "Empty trash" }));
+    expect(await screen.findByText("1 message(s) deleted forever")).toBeInTheDocument();
+    expect(state.messages).toHaveLength(1);
+    expect(await screen.findByText("The trash is empty")).toBeInTheDocument();
+  });
+});

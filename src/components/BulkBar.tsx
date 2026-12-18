@@ -1,9 +1,10 @@
-import type { Label, Message } from "../types";
+import type { Label, Message, View } from "../types";
 import { LabelMenu } from "./LabelMenu";
 
-export type BulkAction = "archive" | "delete" | "read" | "unread";
+export type BulkAction = "archive" | "delete" | "read" | "unread" | "restore";
 
 interface Props {
+  view: View;
   messages: Message[];
   selected: Message[];
   labels: Label[];
@@ -13,7 +14,7 @@ interface Props {
   onCreateLabel: (name: string) => void;
 }
 
-export const BulkBar = ({ messages, selected, labels, onSelect, onAction, onToggleLabel, onCreateLabel }: Props) => (
+export const BulkBar = ({ view, messages, selected, labels, onSelect, onAction, onToggleLabel, onCreateLabel }: Props) => (
   <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
     <input
       type="checkbox"
@@ -27,11 +28,17 @@ export const BulkBar = ({ messages, selected, labels, onSelect, onAction, onTogg
     {selected.length > 0 && (
       <>
         <span className="px-2 text-xs text-muted">{selected.length} selected</span>
-        <button className="ghost" onClick={() => onAction("archive")}>
-          Archive
-        </button>
+        {view === "trash" ? (
+          <button className="ghost" onClick={() => onAction("restore")}>
+            Restore
+          </button>
+        ) : (
+          <button className="ghost" onClick={() => onAction("archive")}>
+            Archive
+          </button>
+        )}
         <button className="ghost" onClick={() => onAction("delete")}>
-          Delete
+          {view === "trash" ? "Delete forever" : "Delete"}
         </button>
         <button className="ghost" onClick={() => onAction("read")}>
           Mark read

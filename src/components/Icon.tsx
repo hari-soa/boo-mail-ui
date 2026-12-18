@@ -18,11 +18,11 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
-export const Icon = ({ name, filled = false }: { name: IconName; filled?: boolean }) => (
+export const Icon = ({ name, filled = false, className = "" }: { name: IconName; filled?: boolean; className?: string }) => (
   <svg
     aria-hidden="true"
     viewBox="0 0 24 24"
-    className="h-4.5 w-4.5 shrink-0"
+    className={`h-4.5 w-4.5 shrink-0 ${className}`}
     fill={filled ? "currentColor" : "none"}
     stroke="currentColor"
     strokeWidth="1.5"

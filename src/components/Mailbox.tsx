@@ -25,12 +25,20 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [open, setOpen] = useState<Message>();
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
 
   const report = useCallback((cause: unknown) => {
+    setFailed(true);
     setNotice(cause instanceof Error ? cause.message : "Something went wrong");
+  }, []);
+
+  const inform = useCallback((text: string) => {
+    setFailed(false);
+    setNotice(text);
   }, []);
 
   const reload = useCallback(async () => {
@@ -62,9 +70,9 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 5_000);
+    const timer = window.setTimeout(() => setNotice(""), failed ? 9_000 : 5_000);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, failed]);
 
   const attempt = async (action: () => Promise<unknown>) => {
     try {
@@ -109,11 +117,41 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     setQuery(search.trim());
   };
 
-  const refresh = () =>
-    attempt(async () => {
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
       const result = await api.sync();
-      if (result.imported) setNotice(`${result.imported} new message(s)`);
+      inform(
+        !result.configured
+          ? "Mail sync is not set up on the server"
+          : result.imported
+            ? `${result.imported} new message(s)`
+            : "You are up to date",
+      );
+    } catch (cause) {
+      report(cause);
+    } finally {
+      setRefreshing(false);
+    }
+    await reload();
+  };
+
+  const toggleStar = (message: Message) => {
+    const isStarred = !message.isStarred;
+    const mark = (item: Message) => (item.id === message.id ? { ...item, isStarred } : item);
+    setPage((current) => ({ ...current, items: current.items.map(mark) }));
+    setOpen((current) => current && mark(current));
+    return attempt(() => api.patch(message.id, { isStarred }));
+  };
+
+  const emptyTrash = () => {
+    if (!window.confirm("Delete every message in the trash forever? This cannot be undone.")) return;
+    void attempt(async () => {
+      const { deleted } = await api.emptyTrash();
+      inform(`${deleted} message(s) deleted forever`);
     });
+  };
 
   const chosen = page.items.filter((message) => selected.includes(message.id));
 
@@ -122,6 +160,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       await Promise.all(
         chosen.map((message) => {
           if (action === "delete") return api.remove(message.id);
+          if (action === "restore") return api.restore(message.id);
           if (action === "archive") {
             return message.folder === "drafts" ? undefined : api.patch(message.id, { folder: "archive" });
           }
@@ -170,8 +209,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           </button>
         </form>
         <span className="ml-auto hidden truncate text-xs text-muted lg:block">{email}</span>
-        <button aria-label="Refresh" className="ghost" onClick={() => void refresh()}>
-          <Icon name="refresh" />
+        <button aria-label="Refresh" aria-busy={refreshing} className="ghost" disabled={refreshing} onClick={() => void refresh()}>
+          <Icon name="refresh" className={refreshing ? "animate-spin" : ""} />
         </button>
       </header>
       <div className="relative flex min-h-0 flex-1">
@@ -209,8 +248,9 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
               onReply={() => setDraft(replyTo(open))}
               onForward={() => setDraft(forward(open))}
               onMove={(folder) => void leave(() => api.patch(open.id, { folder }))}
+              onRestore={() => void leave(() => api.restore(open.id))}
               onDelete={() => void leave(() => api.remove(open.id))}
-              onStar={() => void patchOpen({ isStarred: !open.isStarred })}
+              onStar={() => void toggleStar(open)}
               onUnread={() => void leave(() => api.patch(open.id, { isRead: false }))}
               onToggleLabel={(id) => void patchOpen({
                 labelIds: open.labelIds.includes(id)
@@ -223,6 +263,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             <>
               {page.items.length > 0 && (
                 <BulkBar
+                  view={view}
                   messages={page.items}
                   selected={chosen}
                   labels={labels}
@@ -234,13 +275,22 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   onCreateLabel={(name) => void createAndApply(name, chosen)}
                 />
               )}
+              {view === "trash" && page.items.length > 0 && (
+                <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-xs text-muted">
+                  <span>Restore a message to put it back where it was. Delete forever cannot be undone.</span>
+                  <button className="ghost shrink-0" onClick={emptyTrash}>
+                    Empty trash
+                  </button>
+                </div>
+              )}
               <MessageList
+                view={view}
                 messages={page.items}
                 labels={labels}
                 selected={selected}
                 onSelect={setSelected}
                 onOpen={openMessage}
-                onStar={(message) => void attempt(() => api.patch(message.id, { isStarred: !message.isStarred }))}
+                onStar={(message) => void toggleStar(message)}
               />
               {pages > 1 && (
                 <div className="flex items-center justify-center gap-4 p-4 text-sm text-muted">
@@ -264,14 +314,14 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           onClose={() => setDraft(undefined)}
           onDone={(message) => {
             setDraft(undefined);
-            setNotice(message);
+            inform(message);
             void reload();
           }}
         />
       )}
       <p
-        role="status"
-        className={`fixed bottom-4 left-4 z-40 rounded-xl border border-line bg-raised px-4 py-2 text-sm ${notice ? "" : "sr-only"}`}
+        role={failed ? "alert" : "status"}
+        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-burgundy text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
       >
         {notice}
       </p>

@@ -11,6 +11,7 @@ interface Props {
   onReply: () => void;
   onForward: () => void;
   onMove: (folder: Folder) => void;
+  onRestore: () => void;
   onDelete: () => void;
   onStar: () => void;
   onUnread: () => void;
@@ -30,7 +31,7 @@ export const MessageView = (props: Props) => {
           Back
         </button>
         {restorable ? (
-          <button className="ghost" onClick={() => props.onMove("inbox")}>
+          <button className="ghost" onClick={message.folder === "trash" ? props.onRestore : () => props.onMove("inbox")}>
             Restore
           </button>
         ) : (

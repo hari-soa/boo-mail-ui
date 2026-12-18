@@ -1,9 +1,26 @@
 import { formatDate } from "../format";
-import type { Label, Message } from "../types";
+import type { Label, Message, View } from "../types";
 import { Icon } from "./Icon";
 import { LabelChip } from "./LabelChip";
 
+const emptyTitles: Record<View, string> = {
+  inbox: "Nothing but stars here",
+  starred: "No starred messages yet",
+  sent: "Nothing sent yet",
+  drafts: "No drafts",
+  archive: "The archive is empty",
+  spam: "No spam, the sky is clear",
+  trash: "The trash is empty",
+  all: "Nothing but stars here",
+};
+
+const emptyHints: Partial<Record<View, string>> = {
+  starred: "Tap the star next to a message to find it here.",
+  trash: "Deleted messages stay here until you delete them forever.",
+};
+
 interface Props {
+  view: View;
   messages: Message[];
   labels: Label[];
   onOpen: (message: Message) => void;
@@ -12,12 +29,13 @@ interface Props {
   onSelect: (ids: string[]) => void;
 }
 
-export const MessageList = ({ messages, labels, onOpen, onStar, selected, onSelect }: Props) => {
+export const MessageList = ({ view, messages, labels, onOpen, onStar, selected, onSelect }: Props) => {
   if (!messages.length) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-muted">
         <Icon name="star" />
-        <p className="font-display text-2xl">Nothing but stars here</p>
+        <p className="font-display text-2xl">{emptyTitles[view]}</p>
+        {emptyHints[view] && <p className="text-sm">{emptyHints[view]}</p>}
       </div>
     );
   }

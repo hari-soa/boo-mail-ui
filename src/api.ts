@@ -56,6 +56,8 @@ export const api = {
   patch: (id: string, changes: Partial<Pick<Message, "isRead" | "isStarred" | "folder" | "labelIds">>) =>
     call<Message>("PATCH", `/messages/${id}`, changes),
   remove: (id: string) => call<void>("DELETE", `/messages/${id}`),
+  restore: (id: string) => call<Message>("POST", `/messages/${id}/restore`),
+  emptyTrash: () => call<{ deleted: number }>("DELETE", "/trash"),
   labels: () => call<Label[]>("GET", "/labels"),
   createLabel: (input: LabelInput) => call<Label>("POST", "/labels", input),
   updateLabel: (id: string, changes: Partial<LabelInput & { visible: boolean }>) =>
