@@ -78,8 +78,8 @@ export const ComposeWindow = ({ initial, onClose, onDone }: Props) => {
           </p>
         )}
         <div className="flex gap-2">
-          <button className="primary" disabled={busy}>
-            Send
+          <button className="primary" disabled={busy} aria-busy={busy}>
+            {busy ? "Sending…" : "Send"}
           </button>
           <button type="button" className="ghost" disabled={busy} onClick={() => void save(true)}>
             Save draft

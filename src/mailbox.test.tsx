@@ -111,6 +111,30 @@ describe("mailbox", () => {
     expect(nav.getByLabelText("2 messages")).toBeInTheDocument();
   });
 
+  it("shows placeholders while loading and appends older messages as you scroll", async () => {
+    state.messages = Array.from({ length: 60 }, (_, index) => ({
+      ...seed()[0]!,
+      id: String(100 + index),
+      subject: `Mail ${index}`,
+      date: new Date(Date.UTC(2026, 11, 13, 4, 0, 60 - index)).toISOString(),
+    }));
+    const server = vi.mocked(globalThis.fetch).getMockImplementation() as typeof fetch;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = new URL(String(input), "http://boomail.test");
+      if (url.pathname !== "/api/messages") return server(input, init);
+      const pageNumber = Number(url.searchParams.get("page"));
+      const items = state.messages.filter((message) => message.folder === "inbox").slice((pageNumber - 1) * 50, pageNumber * 50);
+      return respond({ items, total: 60, page: pageNumber, pageSize: 50 });
+    });
+    render(<App />);
+    expect(await screen.findByRole("list", { name: "Loading messages" })).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "Messages" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    await userEvent.click(screen.getByRole("button", { name: "Load older messages" }));
+    expect(await within(await screen.findByRole("list", { name: "Messages" })).findByText("Mail 59")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load older messages" })).toBeNull();
+  });
+
   it("explains an empty Starred view and shows the star state from the server", async () => {
     render(<App />);
     await userEvent.click(await folder(/Starred/));
