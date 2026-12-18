@@ -1,4 +1,5 @@
 import { labelTree } from "../labels";
+import { linkify } from "../linkify";
 import type { Folder, Label, Message } from "../types";
 import { Icon } from "./Icon";
 import { LabelChip } from "./LabelChip";
@@ -87,7 +88,7 @@ export const MessageView = (props: Props) => {
         </div>
       )}
       <div className="mt-6 border-t border-line pt-6 text-sm leading-7 break-words whitespace-pre-wrap text-slate-200">
-        {message.body}
+        {linkify(message.body)}
       </div>
       <div className="mt-8 flex gap-2">
         <button className="primary" onClick={props.onReply}>
