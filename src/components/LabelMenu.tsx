@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { colorClasses } from "../format";
 import { labelTree } from "../labels";
+import { Icon } from "./Icon";
 import type { Label } from "../types";
 
 interface Props {
@@ -19,8 +20,15 @@ export const LabelMenu = ({ labels, applied, onToggle, onCreate }: Props) => {
 
   return (
     <div className="relative">
-      <button className="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Label as
+      <button
+        className="ghost flex items-center gap-2 max-md:px-3"
+        aria-label="Label as"
+        title="Label as"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="tag" />
+        <span className="max-md:hidden">Label as</span>
       </button>
       {open && (
         <div
