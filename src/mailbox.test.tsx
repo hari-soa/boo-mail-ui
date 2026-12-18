@@ -17,6 +17,7 @@ interface State {
   messages: Message[];
   synced: { configured: boolean; imported: number };
   refusePatch?: boolean;
+  offline?: boolean;
 }
 
 const counts = (state: State) => {
@@ -40,6 +41,7 @@ const fakeServer = (state: State) =>
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const path = url.pathname;
+    if (state.offline) throw new TypeError("Failed to fetch");
     if (state.refusePatch && method === "PATCH") return respond({ error: "Forbidden origin" }, 403);
     if (path === "/api/auth/session") {
       return respond({ authenticated: true, totpRequired: false, email: "owner@boomail.test", csrfToken: "t" });
@@ -218,6 +220,21 @@ describe("mailbox", () => {
     await user.click(await screen.findByRole("button", { name: "Select" }));
     expect(await screen.findByText("1 selected")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Message actions" })).toBeNull();
+  });
+
+  it("says when the server cannot be reached, blocks changes and recovers", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByText("Ada");
+    state.offline = true;
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText(/You are offline\. Changes and new mail need a connection/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Add star" })[0] as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent("You are offline. Reconnect to do that.");
+    expect(state.messages[0]!.isStarred).toBe(false);
+    state.offline = false;
+    fireEvent(window, new Event("online"));
+    await waitFor(() => expect(screen.queryByText(/Changes and new mail need a connection/)).toBeNull());
   });
 
   it("explains an empty Starred view and shows the star state from the server", async () => {
