@@ -25,12 +25,20 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [open, setOpen] = useState<Message>();
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const request = useRef(0);
 
   const report = useCallback((cause: unknown) => {
+    setFailed(true);
     setNotice(cause instanceof Error ? cause.message : "Something went wrong");
+  }, []);
+
+  const inform = useCallback((text: string) => {
+    setFailed(false);
+    setNotice(text);
   }, []);
 
   const reload = useCallback(async () => {
@@ -62,9 +70,9 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 5_000);
+    const timer = window.setTimeout(() => setNotice(""), failed ? 9_000 : 5_000);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, failed]);
 
   const attempt = async (action: () => Promise<unknown>) => {
     try {
@@ -109,11 +117,25 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
     setQuery(search.trim());
   };
 
-  const refresh = () =>
-    attempt(async () => {
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
       const result = await api.sync();
-      if (result.imported) setNotice(`${result.imported} new message(s)`);
-    });
+      inform(
+        !result.configured
+          ? "Mail sync is not set up on the server"
+          : result.imported
+            ? `${result.imported} new message(s)`
+            : "You are up to date",
+      );
+    } catch (cause) {
+      report(cause);
+    } finally {
+      setRefreshing(false);
+    }
+    await reload();
+  };
 
   const chosen = page.items.filter((message) => selected.includes(message.id));
 
@@ -170,8 +192,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           </button>
         </form>
         <span className="ml-auto hidden truncate text-xs text-muted lg:block">{email}</span>
-        <button aria-label="Refresh" className="ghost" onClick={() => void refresh()}>
-          <Icon name="refresh" />
+        <button aria-label="Refresh" aria-busy={refreshing} className="ghost" disabled={refreshing} onClick={() => void refresh()}>
+          <Icon name="refresh" className={refreshing ? "animate-spin" : ""} />
         </button>
       </header>
       <div className="relative flex min-h-0 flex-1">
@@ -264,14 +286,14 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           onClose={() => setDraft(undefined)}
           onDone={(message) => {
             setDraft(undefined);
-            setNotice(message);
+            inform(message);
             void reload();
           }}
         />
       )}
       <p
-        role="status"
-        className={`fixed bottom-4 left-4 z-40 rounded-xl border border-line bg-raised px-4 py-2 text-sm ${notice ? "" : "sr-only"}`}
+        role={failed ? "alert" : "status"}
+        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-burgundy text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
       >
         {notice}
       </p>
