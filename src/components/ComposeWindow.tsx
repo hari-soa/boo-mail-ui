@@ -63,7 +63,7 @@ export const ComposeWindow = ({ initial, onClose, onDone, closeRef }: Props) => 
     <div
       role="dialog"
       aria-label="New message"
-      className="fixed inset-x-2 bottom-2 z-30 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl border border-slate-700 bg-panel shadow-2xl shadow-black sm:left-auto sm:w-[34rem]"
+      className="animate-sheet fixed inset-x-2 bottom-2 z-30 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl border border-slate-700 bg-panel shadow-2xl shadow-black sm:left-auto sm:w-[34rem]"
     >
       <header className="flex items-center justify-between border-b border-line px-4 py-2">
         <h2 className="font-display text-xl">{draft.id ? "Edit draft" : "New message"}</h2>

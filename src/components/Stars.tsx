@@ -25,6 +25,7 @@ export const Stars = () => (
     <div className="cloud cloud-high" />
     <div className="cloud cloud-middle" />
     <div className="cloud cloud-low" />
+    <img src="/icons/icon-192.png" alt="" className="ghost-flyby animate-flyby absolute top-[55%] left-0 h-14 w-14 opacity-[0.09] mix-blend-screen" />
     <span className="meteor meteor-first" />
     <span className="meteor meteor-second" />
     <span className="meteor meteor-third" />

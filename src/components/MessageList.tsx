@@ -36,8 +36,8 @@ interface Props {
 export const MessageList = ({ view, messages, labels, onOpen, onStar, onAct, onMenu, selected, onSelect }: Props) => {
   if (!messages.length) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-muted">
-        <Icon name="star" />
+      <div className="animate-rise flex h-full flex-col items-center justify-center gap-2 p-10 text-center text-muted">
+        <img src="/icons/icon-192.png" alt="" className="h-16 w-16 animate-float opacity-80 mix-blend-screen" />
         <p className="font-display text-2xl">{emptyTitles[view]}</p>
         {emptyHints[view] && <p className="text-sm">{emptyHints[view]}</p>}
       </div>
@@ -46,13 +46,14 @@ export const MessageList = ({ view, messages, labels, onOpen, onStar, onAct, onM
 
   return (
     <ul aria-label="Messages" className="divide-y divide-line/70">
-      {messages.map((message) => {
+      {messages.map((message, index) => {
         const unread = !message.isRead;
         const outgoing = message.folder === "sent" || message.folder === "drafts";
         const who = outgoing ? `To: ${message.to.join(", ") || "nobody yet"}` : message.from.replace(/\s*<.*>$/, "");
         return (
           <SwipeRow
             key={message.id}
+            delay={Math.min(index, 10) * 35}
             {...swipeActions(message)}
             onAct={(action) => onAct(message, action)}
             onLongPress={() => onMenu(message)}
@@ -76,7 +77,7 @@ export const MessageList = ({ view, messages, labels, onOpen, onStar, onAct, onM
               className={`p-1 ${message.isStarred ? "text-white" : "text-slate-600 hover:text-white"}`}
               onClick={() => onStar(message)}
             >
-              <Icon name="star" filled={message.isStarred} />
+              <Icon name="star" filled={message.isStarred} className={message.isStarred ? "animate-pop" : ""} />
             </button>
             <button
               className={`grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-3 py-3 pr-4 text-left text-sm md:grid-cols-[11rem_1fr_auto] ${

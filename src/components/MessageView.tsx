@@ -26,7 +26,7 @@ export const MessageView = (props: Props) => {
   const restorable = ["archive", "spam", "trash"].includes(message.folder);
 
   return (
-    <article className="p-4 md:p-8">
+    <article className="animate-rise p-4 md:p-8">
       <div className="mb-6 flex flex-wrap gap-2">
         <ActionButton icon="back" label="Back" onClick={props.onBack} />
         {restorable ? (

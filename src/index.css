@@ -22,6 +22,66 @@
   --color-label-green: #1d7a50;
   --color-graphite: #14171d;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-rise: rise 0.35s ease-out backwards;
+  --animate-pop: pop 0.3s ease-out;
+  --animate-sheet: sheet 0.25s ease-out;
+  --animate-fade: fade 0.2s ease-out;
+  --animate-flyby: flyby 70s linear infinite;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-2deg);
+    }
+    50% {
+      transform: translateY(-8px) rotate(2deg);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @keyframes pop {
+    40% {
+      transform: scale(1.35) rotate(-12deg);
+    }
+  }
+
+  @keyframes sheet {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes flyby {
+    0% {
+      transform: translate(-20vw, 0) rotate(-6deg);
+    }
+    25% {
+      transform: translate(20vw, -6vh) rotate(6deg);
+    }
+    50% {
+      transform: translate(55vw, 4vh) rotate(-6deg);
+    }
+    75% {
+      transform: translate(90vw, -4vh) rotate(6deg);
+    }
+    100% {
+      transform: translate(125vw, 0) rotate(-6deg);
+    }
+  }
 
   @keyframes twinkle {
     50% {
@@ -54,6 +114,21 @@
       opacity: 0;
       transform: rotate(145deg) translateX(55vmax);
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ghost-flyby {
+    display: none;
   }
 }
 

@@ -20,13 +20,13 @@ export const ActionSheet = ({ message, onPick, onClose }: Props) => {
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         aria-label="Close actions"
-        className="absolute inset-0 bg-black/60 backdrop-blur-[1px]"
+        className="animate-fade absolute inset-0 bg-black/60 backdrop-blur-[1px]"
         onClick={closeFromBackdrop}
       />
       <div
         role="dialog"
         aria-label="Message actions"
-        className="relative w-full max-w-sm rounded-t-3xl border border-line bg-raised p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black sm:rounded-3xl"
+        className="animate-sheet relative w-full max-w-sm rounded-t-3xl border border-line bg-raised p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black sm:rounded-3xl"
       >
         <span aria-hidden="true" className="mx-auto mb-2 block h-1 w-10 rounded-full bg-line sm:hidden" />
         <p className="truncate px-3 pb-2 font-display text-xl">{message.subject || "(no subject)"}</p>
