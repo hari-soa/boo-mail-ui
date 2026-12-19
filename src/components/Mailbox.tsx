@@ -316,7 +316,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           <Icon name="menu" />
         </button>
         <div className="hidden items-center gap-2 sm:flex md:w-52">
-          <img src="/icons/icon-192.png" alt="" className="h-10 w-10 mix-blend-screen" />
+          <img src="/icons/icon-192.png" alt="" className="h-10 w-10 animate-float mix-blend-screen" />
           <h1 className="font-display text-3xl font-semibold tracking-wide">BooMail</h1>
         </div>
         <form role="search" onSubmit={submitSearch} className="flex max-w-2xl flex-1 items-center gap-2">
@@ -433,8 +433,8 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                 </div>
               )}
               {!online && !isCached(view, label, query) ? (
-                <section className="flex flex-col items-center gap-4 px-6 py-20 text-center">
-                  <Icon name="offline" className="h-10 w-10 text-muted" />
+                <section className="animate-rise flex flex-col items-center gap-4 px-6 py-20 text-center">
+                  <Icon name="offline" className="h-10 w-10 animate-float text-muted" />
                   <h2 className="font-display text-2xl">This section needs a connection</h2>
                   <p className="max-w-sm text-sm text-muted">
                     Only your inbox and drafts, as you last saw them, are kept for offline reading. Everything else comes back when you are
@@ -480,7 +480,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       )}
       <p
         role={failed ? "alert" : "status"}
-        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-danger text-white" : "border-line bg-raised"} ${notice ? "" : "sr-only"}`}
+        className={`fixed bottom-4 left-4 z-40 rounded-xl border px-4 py-2 text-sm ${failed ? "border-red-400/50 bg-danger text-white" : "border-line bg-raised"} ${notice ? "animate-rise" : "sr-only"}`}
       >
         {notice}
       </p>

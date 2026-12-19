@@ -8,6 +8,7 @@ interface Props {
   onAct: (action: RowItem["action"]) => Promise<unknown> | void;
   onLongPress: () => void;
   className?: string;
+  delay?: number;
   children: ReactNode;
 }
 
@@ -16,7 +17,7 @@ const lock = 10;
 const hold = 500;
 const edge = 24;
 
-export const SwipeRow = ({ right, left, onAct, onLongPress, className = "", children }: Props) => {
+export const SwipeRow = ({ right, left, onAct, onLongPress, className = "", delay = 0, children }: Props) => {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const gesture = useRef<{ x: number; y: number; mode?: "x" | "y" } | undefined>(undefined);
@@ -88,7 +89,8 @@ export const SwipeRow = ({ right, left, onAct, onLongPress, className = "", chil
 
   return (
     <li
-      className="relative touch-pan-y overflow-hidden select-none [-webkit-touch-callout:none]"
+      className="animate-rise relative touch-pan-y overflow-hidden select-none [-webkit-touch-callout:none]"
+      style={{ animationDelay: `${delay}ms` }}
       onTouchStart={start}
       onTouchMove={move}
       onTouchEnd={end}

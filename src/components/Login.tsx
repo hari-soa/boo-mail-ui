@@ -39,7 +39,7 @@ export const Login = ({ onLogin }: { onLogin: (session: Session) => void }) => {
     <main className="flex min-h-dvh items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-3xl border border-line bg-panel/80 p-8">
         <div className="flex items-center justify-center gap-3 pb-2">
-          <img src="/icons/icon-192.png" alt="" className="h-20 w-20 shrink-0 mix-blend-screen" />
+          <img src="/icons/icon-192.png" alt="" className="h-20 w-20 shrink-0 animate-float mix-blend-screen" />
           <div>
             <h1 className="font-display text-4xl font-semibold tracking-wide">BooMail</h1>
             <p className="font-display text-lg text-muted">Your private night sky</p>
