@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
   --font-sans: "Manrope Variable", system-ui, sans-serif;
   --color-night: #05070d;
   --color-panel: #0b0f1a;
@@ -60,6 +60,11 @@
 @layer base {
   :root {
     color-scheme: dark;
+  }
+
+  .font-display {
+    font-variation-settings: "SOFT" 100;
+    font-optical-sizing: auto;
   }
 
   body {
