@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { readSession, readView, usable } from "./offline";
 import type { Folder, Message } from "./types";
 
 const base = { to: ["owner@boomail.test"], cc: [], body: "Body", labelIds: [], date: "2026-12-13T04:00:00.000Z" };
@@ -17,6 +18,8 @@ interface State {
   messages: Message[];
   synced: { configured: boolean; imported: number };
   refusePatch?: boolean;
+  offline?: boolean;
+  signedOut?: boolean;
 }
 
 const counts = (state: State) => {
@@ -40,8 +43,14 @@ const fakeServer = (state: State) =>
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const path = url.pathname;
+    if (state.offline) throw new TypeError("Failed to fetch");
     if (state.refusePatch && method === "PATCH") return respond({ error: "Forbidden origin" }, 403);
+    if (path === "/api/auth/logout") {
+      state.signedOut = true;
+      return new Response(null, { status: 204 });
+    }
     if (path === "/api/auth/session") {
+      if (state.signedOut) return respond({ authenticated: false, totpRequired: false });
       return respond({ authenticated: true, totpRequired: false, email: "owner@boomail.test", csrfToken: "t" });
     }
     if (path === "/api/labels") return respond([]);
@@ -218,6 +227,71 @@ describe("mailbox", () => {
     await user.click(await screen.findByRole("button", { name: "Select" }));
     expect(await screen.findByText("1 selected")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Message actions" })).toBeNull();
+  });
+
+  it("says when the server cannot be reached, blocks changes and recovers", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByText("Ada");
+    state.offline = true;
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText(/You are offline\. Changes and new mail need a connection/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Add star" })[0] as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent("You are offline. Reconnect to do that.");
+    expect(state.messages[0]!.isStarred).toBe(false);
+    state.offline = false;
+    fireEvent(window, new Event("online"));
+    await waitFor(() => expect(screen.queryByText(/Changes and new mail need a connection/)).toBeNull());
+  });
+
+  it("keeps the inbox and drafts for offline reading and explains the other sections", async () => {
+    state.messages.push({ ...seed()[0]!, id: "9", folder: "drafts", subject: "Unsent idea", isRead: true });
+    const first = render(<App />);
+    const user = userEvent.setup();
+    await screen.findByText("Ada");
+    await user.click(await folder(/Drafts/));
+    await screen.findByText("Unsent idea");
+    await user.click(await folder(/Inbox/));
+    await waitFor(async () => expect(await readView("drafts")).toBeDefined());
+    await waitFor(async () => expect(await readView("inbox")).toBeDefined());
+    first.unmount();
+
+    state.offline = true;
+    render(<App />);
+    expect(await screen.findByText("Ada")).toBeInTheDocument();
+    expect(await screen.findByText(/Changes and new mail need a connection/)).toBeInTheDocument();
+    await user.click(screen.getByText("Ada"));
+    expect(await screen.findByRole("heading", { name: "First" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(await folder(/Drafts/));
+    expect(await screen.findByText("Unsent idea")).toBeInTheDocument();
+    await user.click(await folder(/Starred/));
+    expect(await screen.findByRole("heading", { name: "This section needs a connection" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to inbox" }));
+    expect(await screen.findByText("Bob")).toBeInTheDocument();
+
+    state.offline = false;
+    fireEvent(window, new Event("online"));
+    await waitFor(() => expect(screen.queryByText(/Changes and new mail need a connection/)).toBeNull());
+    await user.click(await folder(/Starred/));
+    expect(await screen.findByText("Tap the star next to a message to find it here.")).toBeInTheDocument();
+  });
+
+  it("forgets the offline copy when signing out and refuses a stale one", async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByText("Ada");
+    await waitFor(async () => expect(await readSession()).toBeDefined());
+    await user.click(screen.getByRole("button", { name: /Sign out/ }));
+    await waitFor(async () => expect(await readSession()).toBeUndefined());
+    expect(await readView("inbox")).toBeUndefined();
+
+    const now = Date.now();
+    expect(usable({ email: "a", loginAt: now, activeAt: now - 16 * 60 * 1000 }, now)).toBe(false);
+    expect(usable({ email: "a", loginAt: now - 13 * 3600 * 1000, activeAt: now }, now)).toBe(false);
+    expect(usable({ email: "a", loginAt: now - 3600 * 1000, activeAt: now - 60 * 1000 }, now)).toBe(true);
+    expect(usable(undefined, now)).toBe(false);
   });
 
   it("explains an empty Starred view and shows the star state from the server", async () => {

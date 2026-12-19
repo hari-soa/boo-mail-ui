@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api } from "../api";
+import { api, isNetworkError } from "../api";
+import { useOnline } from "../network";
+import { isCached, readView, saveView } from "../offline";
 import { branchIds } from "../labels";
 import { BulkBar, type BulkAction } from "./BulkBar";
 import { ActionSheet } from "./ActionSheet";
@@ -65,6 +67,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const [loadingMore, setLoadingMore] = useState(false);
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const online = useOnline();
   const request = useRef(0);
   const scroller = useRef<HTMLElement>(null);
   const closeCompose = useRef<() => boolean>(undefined);
@@ -96,8 +99,17 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       setPage({ ...last, items: pages.flatMap((entry) => entry.items) });
       setCounts(nextCounts);
       setLabels(nextLabels);
+      if (isCached(view, label, query)) {
+        void saveView(view, { items: pages.flatMap((entry) => entry.items), labels: nextLabels, counts: nextCounts });
+      }
     } catch (cause) {
-      if (current === request.current) report(cause);
+      if (current !== request.current) return;
+      if (!isNetworkError(cause)) return report(cause);
+      const saved = isCached(view, label, query) ? await readView(view) : undefined;
+      if (current !== request.current || !saved) return;
+      setPage({ items: saved.items, total: saved.items.length, page: 1, pageSize: 50 });
+      setCounts(saved.counts);
+      setLabels(saved.labels);
     } finally {
       if (current === request.current) {
         setLoading(false);
@@ -108,8 +120,14 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 30_000);
+    const timer = window.setInterval(() => void reload(), online ? 30_000 : 10_000);
     return () => window.clearInterval(timer);
+  }, [reload, online]);
+
+  useEffect(() => {
+    const back = () => void reload();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
   }, [reload]);
 
   useEffect(() => {
@@ -123,6 +141,10 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   }, [notice, failed]);
 
   const attempt = async (action: () => Promise<unknown>) => {
+    if (!online) {
+      report(new Error("You are offline. Reconnect to do that."));
+      return;
+    }
     try {
       await action();
     } catch (cause) {
@@ -147,7 +169,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const openMessage = (message: Message) => {
     if (message.folder === "drafts") return setDraft(fromMessage(message));
     setOpen({ ...message, isRead: true });
-    if (!message.isRead) void attempt(() => api.patch(message.id, { isRead: true }));
+    if (!message.isRead && online) void attempt(() => api.patch(message.id, { isRead: true }));
   };
 
   const patchOpen = (changes: Partial<Message>) =>
@@ -161,6 +183,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
+    if (!online) return report(new Error("You are offline. Search needs a connection."));
     setPageNumber(1);
     setOpen(undefined);
     setLoading(true);
@@ -169,6 +192,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
 
   const refresh = async () => {
     if (refreshing) return;
+    if (!online) return report(new Error("You are offline. Reconnect to check for mail."));
     setRefreshing(true);
     try {
       const result = await api.sync();
@@ -188,6 +212,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   };
 
   const toggleStar = (message: Message) => {
+    if (!online) return attempt(async () => undefined);
     const isStarred = !message.isStarred;
     const mark = (item: Message) => (item.id === message.id ? { ...item, isStarred } : item);
     setPage((current) => ({ ...current, items: current.items.map(mark) }));
@@ -313,6 +338,11 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
           <Icon name="refresh" className={refreshing ? "animate-spin" : ""} />
         </button>
       </header>
+      {!online && (
+        <p role="status" className="border-b border-line bg-raised px-4 py-1.5 text-center text-xs text-muted">
+          You are offline. Changes and new mail need a connection.
+        </p>
+      )}
       <div className="relative flex min-h-0 flex-1">
         {menu && (
           <button
@@ -332,6 +362,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
             labels={labels}
             onSelect={select}
             onCompose={() => {
+              if (!online) return report(new Error("You are offline. Reconnect to write a message."));
               setDraft(emptyDraft);
               setMenu(false);
             }}
@@ -401,7 +432,19 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   </button>
                 </div>
               )}
-              {loading ? (
+              {!online && !isCached(view, label, query) ? (
+                <section className="flex flex-col items-center gap-4 px-6 py-20 text-center">
+                  <Icon name="offline" className="h-10 w-10 text-muted" />
+                  <h2 className="font-display text-2xl">This section needs a connection</h2>
+                  <p className="max-w-sm text-sm text-muted">
+                    Only your inbox and drafts, as you last saw them, are kept for offline reading. Everything else comes back when you are
+                    online again.
+                  </p>
+                  <button className="ghost" onClick={() => select("inbox")}>
+                    Back to inbox
+                  </button>
+                </section>
+              ) : loading ? (
                 <MessageSkeleton />
               ) : (
                 <MessageList
@@ -416,7 +459,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                 onMenu={setSheet}
                 />
               )}
-              {hasMore && <LoadMore busy={loadingMore} onLoad={loadMore} />}
+              {hasMore && online && <LoadMore busy={loadingMore} onLoad={loadMore} />}
             </>
           )}
         </main>

@@ -9,7 +9,11 @@ export class ApiError extends Error {
   }
 }
 
+import { setReachable } from "./network";
+
 let csrfToken = "";
+export const isNetworkError = (cause: unknown): boolean => cause instanceof ApiError && cause.status === 0;
+
 let onExpired = () => {};
 
 export const setExpiredHandler = (handler: () => void) => {
@@ -17,15 +21,22 @@ export const setExpiredHandler = (handler: () => void) => {
 };
 
 const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-  const response = await fetch(`/api${path}`, {
-    method,
-    credentials: "same-origin",
-    headers: {
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: {
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    setReachable(false);
+    throw new ApiError(0, "You are offline or BooMail cannot reach its server");
+  }
+  setReachable(true);
   const data = response.status === 204 ? undefined : await response.json().catch(() => undefined);
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith("/auth/")) onExpired();
