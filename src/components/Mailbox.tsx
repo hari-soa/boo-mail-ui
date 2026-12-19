@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, isNetworkError } from "../api";
 import { useOnline } from "../network";
+import { isCached, readView, saveView } from "../offline";
 import { branchIds } from "../labels";
 import { BulkBar, type BulkAction } from "./BulkBar";
 import { ActionSheet } from "./ActionSheet";
@@ -98,8 +99,17 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
       setPage({ ...last, items: pages.flatMap((entry) => entry.items) });
       setCounts(nextCounts);
       setLabels(nextLabels);
+      if (isCached(view, label, query)) {
+        void saveView(view, { items: pages.flatMap((entry) => entry.items), labels: nextLabels, counts: nextCounts });
+      }
     } catch (cause) {
-      if (current === request.current && !isNetworkError(cause)) report(cause);
+      if (current !== request.current) return;
+      if (!isNetworkError(cause)) return report(cause);
+      const saved = isCached(view, label, query) ? await readView(view) : undefined;
+      if (current !== request.current || !saved) return;
+      setPage({ items: saved.items, total: saved.items.length, page: 1, pageSize: 50 });
+      setCounts(saved.counts);
+      setLabels(saved.labels);
     } finally {
       if (current === request.current) {
         setLoading(false);
@@ -159,7 +169,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
   const openMessage = (message: Message) => {
     if (message.folder === "drafts") return setDraft(fromMessage(message));
     setOpen({ ...message, isRead: true });
-    if (!message.isRead) void attempt(() => api.patch(message.id, { isRead: true }));
+    if (!message.isRead && online) void attempt(() => api.patch(message.id, { isRead: true }));
   };
 
   const patchOpen = (changes: Partial<Message>) =>
@@ -422,7 +432,19 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                   </button>
                 </div>
               )}
-              {loading ? (
+              {!online && !isCached(view, label, query) ? (
+                <section className="flex flex-col items-center gap-4 px-6 py-20 text-center">
+                  <Icon name="offline" className="h-10 w-10 text-muted" />
+                  <h2 className="font-display text-2xl">This section needs a connection</h2>
+                  <p className="max-w-sm text-sm text-muted">
+                    Only your inbox and drafts, as you last saw them, are kept for offline reading. Everything else comes back when you are
+                    online again.
+                  </p>
+                  <button className="ghost" onClick={() => select("inbox")}>
+                    Back to inbox
+                  </button>
+                </section>
+              ) : loading ? (
                 <MessageSkeleton />
               ) : (
                 <MessageList
@@ -437,7 +459,7 @@ export const Mailbox = ({ email, onLogout }: { email: string; onLogout: () => vo
                 onMenu={setSheet}
                 />
               )}
-              {hasMore && <LoadMore busy={loadingMore} onLoad={loadMore} />}
+              {hasMore && online && <LoadMore busy={loadingMore} onLoad={loadMore} />}
             </>
           )}
         </main>

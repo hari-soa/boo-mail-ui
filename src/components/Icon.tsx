@@ -20,6 +20,7 @@ const paths = {
   reply: "M9 14L4 9l5-5 M4 9h9a7 7 0 0 1 7 7v2",
   forward: "M15 14l5-5-5-5 M20 9h-9a7 7 0 0 0-7 7v2",
   check: "M5 12l5 5 9-10",
+  offline: "M2 8.8a15 15 0 0 1 20 0 M5.5 12.5a10 10 0 0 1 13 0 M9 16a5 5 0 0 1 6 0 M12 19.5v.01 M3 3l18 18",
   select: "M4 4h16v16H4z M8 12l3 3 5-6",
 };
 

@@ -47,11 +47,19 @@ Serve BooMail over HTTPS (or open it on localhost), then use the browser itself:
 - Safari on iPhone or iPad: Share, then "Add to Home Screen"
 - Safari on macOS: File, then "Add to Dock"
 
-The app has no install button, and mail is never cached for offline use.
+The app has no install button.
+
+## Offline
+
+The service worker ([public/sw.js](public/sw.js)) keeps the app itself, never the API, so BooMail opens without a connection.
+
+The inbox and the drafts, as you last saw them online, are also kept in this browser (IndexedDB) so you can read them offline. Everything else (Starred, Sent, Archive, Spam, Trash, All mail, labels and search) shows an offline page, and sending, editing and syncing need a connection. Back online, BooMail refreshes by itself.
+
+The offline copy is not encrypted on the device. It is only used while the last activity is under 15 minutes old and the sign-in under 12 hours old, and it is erased when you sign out, when the idle timeout signs you out, or when the server says the session is over.
 
 ## Notifications
 
-Sign in on each device and allow notifications when the browser asks. On iPhone and iPad (iOS 16.4 or later), first add BooMail to the Home Screen and open it from that icon. Notifications keep arriving after you sign out, until you turn them off in the device or browser settings. The service worker ([public/sw.js](public/sw.js)) only shows notifications.
+Sign in on each device and allow notifications when the browser asks. On iPhone and iPad (iOS 16.4 or later), first add BooMail to the Home Screen and open it from that icon. Notifications keep arriving after you sign out, until you turn them off in the device or browser settings. The service worker also shows notifications.
 
 ## Features
 
